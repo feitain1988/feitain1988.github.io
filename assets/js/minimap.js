@@ -180,31 +180,31 @@
       // 维修车间 / 辐射避难所 / 宇航服维护间
       var wsp = P(-46, -2);
       g.fillStyle = '#ffd98a'; g.fillRect(wsp[0] - 4, wsp[1] - 3, 8, 6);
-      var shp = P(-21, -29);
+      var shp = P(-19.7, -27.8);
       g.fillStyle = '#ff8a7a';
       g.beginPath(); g.arc(shp[0], shp[1], 3, 0, Math.PI * 2); g.fill();
-      var srp = P(-8.5, 23.5);
+      var srp = P(-5.6, 19.8);
       g.fillStyle = '#8ff0a4'; g.fillRect(srp[0] - 2.4, srp[1] - 2, 4.8, 4);
       // 星舰主着陆场(西北)+ 捕获塔 / 备用着陆场(东北,同在北侧发射区)
-      var bp1 = P(-38, 38);
+      var bp1 = P(-52, 50);
       g.beginPath(); g.arc(bp1[0], bp1[1], 13 * sc, 0, Math.PI * 2);
       g.fillStyle = '#4a4238cc'; g.fill();
       g.strokeStyle = '#ffb36b'; g.lineWidth = 1.2; g.stroke();
       g.fillStyle = '#d8dce2'; g.fillRect(bp1[0] - 2, bp1[1] - 2, 4, 4);
-      var tw1 = P(-29.5, 35);
+      var tw1 = P(-43.5, 47);
       g.fillStyle = '#8fd8f0'; g.fillRect(tw1[0] - 1.6, tw1[1] - 1.6, 3.2, 3.2);
-      var bp2 = P(45, 55);
+      var bp2 = P(31, 67);
       g.beginPath(); g.arc(bp2[0], bp2[1], 10.5 * sc, 0, Math.PI * 2);
       g.fillStyle = '#4a4238cc'; g.fill();
       g.strokeStyle = '#ffb36b'; g.lineWidth = 1.2; g.stroke();
       g.fillStyle = '#d8dce2'; g.fillRect(bp2[0] - 2, bp2[1] - 2, 4, 4);
       // ISRU 燃料工厂:厂房 + 罐区(CH₄ 绿 / O₂ 蓝)
-      var ip = P(-24, 44);
+      var ip = P(-38, 56);
       g.fillStyle = '#ffd98a'; g.fillRect(ip[0] - 3, ip[1] - 2, 6, 4);
       g.fillStyle = '#8ff0a4';
-      [[-28.6, 47.5], [-26.2, 48.3]].forEach(function (tp2) { var q = P(tp2[0], tp2[1]); g.beginPath(); g.arc(q[0], q[1], 2.0, 0, Math.PI * 2); g.fill(); });
+      [[-42.6, 59.5], [-40.2, 60.3]].forEach(function (tp2) { var q = P(tp2[0], tp2[1]); g.beginPath(); g.arc(q[0], q[1], 2.0, 0, Math.PI * 2); g.fill(); });
       g.fillStyle = '#9fd0ff';
-      [[-21.5, 48], [-19.2, 47.2]].forEach(function (tp2) { var q = P(tp2[0], tp2[1]); g.beginPath(); g.arc(q[0], q[1], 2.0, 0, Math.PI * 2); g.fill(); });
+      [[-35.5, 60], [-33.2, 59.2]].forEach(function (tp2) { var q = P(tp2[0], tp2[1]); g.beginPath(); g.arc(q[0], q[1], 2.0, 0, Math.PI * 2); g.fill(); });
       // Cybertruck
       var rv = P(-24, 25);
       g.save();
@@ -301,10 +301,10 @@
       var hb = P(L.hab.x, L.hab.z);
       g.strokeStyle = '#c9ced6'; g.lineWidth = 2;
       g.beginPath(); g.arc(hb[0], hb[1], 7.0 * sc, Math.PI * 1.19, Math.PI * 1.81); g.stroke();   // 西弧电视墙
-      dot(-28.4, 10, 3, '#b5794a');       // 沙发
-      dot(-28.0, 11.7, 1.5, '#d9a05a');  // 狗
-      dot(-23.1, 13.6, 2.6, '#e8e2d2');  // 床
-      dot(-19.9, 7.7, 2.2, '#9fe0ff');   // 工作台
+      dot(-22.9, 13.5, 3, '#b5794a');       // 沙发
+      dot(-21.6, 15.7, 1.5, '#d9a05a');  // 狗
+      dot(-17.6, 17.1, 2.6, '#e8e2d2');  // 床
+      dot(-14.4, 11.2, 2.2, '#9fe0ff');   // 工作台
       // BOOPER 家政机器人(实时位置,方块标记)
       if (MARS.creatures && MARS.creatures.robot) {
         var mrb = MARS.creatures.robot;
@@ -323,11 +323,11 @@
       });
       dot(25, 10, 2, '#8a5a3c');
       // cin:银幕线 + 座排
-      var sc1 = P(-4.3, -34.3), sc2 = P(4.3, -34.3);
+      var sc1 = P(-4.3, -43.3), sc2 = P(4.3, -43.3);
       g.strokeStyle = '#9fe0ff'; g.lineWidth = 2;
       g.beginPath(); g.moveTo(sc1[0], sc1[1]); g.lineTo(sc2[0], sc2[1]); g.stroke();
       g.fillStyle = '#8f3a46';
-      [-31.2, -29.2, -27.2].forEach(function (z) {
+      [-40.2, -38.2, -36.2].forEach(function (z) {
         var p1 = P(-3.6, z), p2 = P(3.6, z);
         g.fillRect(p1[0], p1[1] - 1.2, p2[0] - p1[0], 2.4);
       });

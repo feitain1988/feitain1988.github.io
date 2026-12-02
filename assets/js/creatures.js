@@ -410,10 +410,12 @@
     }
     /* ---------- 女孩:居住穹顶沙发上看动画片(面朝电视,-x)---------- */
     var a1 = astronaut('sit', 0xe8b48c, 0x241a12, 0xf2b134, 0x3f5a8a, 'girl');   // 黑发双马尾·黄T恤·牛仔蓝
-    /* 座深 0.66 → 座前缘 x=-28.73。女孩大腿 0.22m,坐在座面中段时小腿会垂直扎进座体;
-       挪到 x=-28.56(座沿)后小腿 x∈[-28.84,-28.72] 刚好垂在座前缘外,臀部骨盆仍在座面上。
-       脚底 F+0.32 悬空(1.19m 小孩坐 0.6m 高沙发本就够不到地)→ 动画做晃腿 */
-    a1.position.set(-28.56, F + 0.645, 10.75);
+    /* 座深 0.66 → 座前缘 x=-23.23。女孩大腿 0.22m,坐在座面中段时小腿会垂直扎进座体;
+       挪到 x=-23.06(座沿)后小腿 x∈[-23.34,-23.22] 刚好垂在座前缘外,臀部骨盆仍在座面上。
+       脚底 F+0.32 悬空(1.19m 小孩坐 0.6m 高沙发本就够不到地)→ 动画做晃腿
+       【修复】居住穹顶再规划 (-25,10)→(-19.5,13.5) 时此处绝对坐标漏改,
+       女孩被留在了旧址室外空地(无防护服);现按同一相对座位平移 (+5.5,+3.5) */
+    a1.position.set(-23.06, F + 0.645, 14.25);
     a1.rotation.y = Math.PI / 2;
     group.add(a1);
     creatures.a1 = a1;
@@ -557,7 +559,7 @@
     var mTray = MARS.matStd(MARS.tex && MARS.tex.wood ? MARS.tex.wood : null, { roughness: 0.6, metalness: 0.35 });
 
     var robot = new THREE.Group();
-    robot.position.set(-26.5, F + 0.02, 7.2);
+    robot.position.set(-21.0, F + 0.02, 10.7);   // = 巡逻首站(沙发东北);曾漏随居住穹顶再规划平移,出生点落在穹顶外
     robot.rotation.y = 1.9;                          // 初始朝南,别扭
     group.add(robot);
     creatures.robot = robot;
@@ -1284,8 +1286,8 @@
         U2.legs[0].rotation.x = Math.sin(W2.phase) * 0.38 * W2.amp;
         U2.legs[1].rotation.x = Math.sin(W2.phase + Math.PI) * 0.38 * W2.amp;
         U2.head.rotation.x *= 0.9; U2.head.rotation.y *= 0.9;
-        U2.rightArm.rotation.x = 0.35 + Math.sin(W2.phase + Math.PI) * 0.20 * W2.amp;
-        U2.leftArm.rotation.x = 0.35 + Math.sin(W2.phase) * 0.20 * W2.amp;
+        U2.rightArm.rotation.x = 0.35 + Math.sin(W2.phase) * 0.20 * W2.amp;
+        U2.leftArm.rotation.x = 0.35 + Math.sin(W2.phase + Math.PI) * 0.20 * W2.amp;   // 修复顺拐:臂与同侧腿反相
       } else if (W2.returning) {
         /* 归队步行:从当前位置寻路回书架弧——按所在区域先排穿门
            队列(与巡逻路线共用同一组门点),最后一段走向弧上离她
@@ -1318,8 +1320,8 @@
         U2.legs[0].rotation.x = Math.sin(W2.phase) * 0.38 * W2.amp;
         U2.legs[1].rotation.x = Math.sin(W2.phase + Math.PI) * 0.38 * W2.amp;
         U2.head.rotation.x *= 0.9; U2.head.rotation.y *= 0.9;
-        U2.rightArm.rotation.x = 0.35 + Math.sin(W2.phase + Math.PI) * 0.20 * W2.amp;
-        U2.leftArm.rotation.x = 0.35 + Math.sin(W2.phase) * 0.20 * W2.amp;
+        U2.rightArm.rotation.x = 0.35 + Math.sin(W2.phase) * 0.20 * W2.amp;
+        U2.leftArm.rotation.x = 0.35 + Math.sin(W2.phase + Math.PI) * 0.20 * W2.amp;   // 修复顺拐:臂与同侧腿反相
       } else if (W2.wait > 0) {
         W2.wait -= dtc; W2.moving = false;
       } else {
@@ -1492,9 +1494,9 @@
         creatures.a3.position.y = F + Math.abs(Math.sin(CD.phase)) * 0.022;
         gaitLegs(U3.legs, U3.knees, CD.phase, 0.42, 0.52, 1);
         U3.rightArm.rotation.z += (-0.12 - U3.rightArm.rotation.z) * Math.min(1, dtc * 6);
-        U3.rightArm.rotation.x = Math.sin(CD.phase + Math.PI) * 0.24;
+        U3.rightArm.rotation.x = Math.sin(CD.phase) * 0.24;
         U3.leftArm.rotation.z = 0.10;
-        U3.leftArm.rotation.x = Math.sin(CD.phase) * 0.24;
+        U3.leftArm.rotation.x = Math.sin(CD.phase + Math.PI) * 0.24;   // 【修复顺拐】双臂与同侧腿反相、与对侧腿同相(原同侧同相,像木偶)
         U3.head.rotation.y *= 0.9; U3.head.rotation.x *= 0.9;
       }
 
@@ -1910,10 +1912,10 @@
         }
         var sw = Math.sin(ph);
         if (EU.leftArm && EU.leftArm.sh) {
-          EU.leftArm.sh.rotation.x = 0.12 + sw * 0.24;
-          EU.rightArm.sh.rotation.x = 0.12 - sw * 0.24;
-          EU.leftArm.el.rotation.x = 0.18 + Math.max(0, -sw) * 0.18;
-          EU.rightArm.el.rotation.x = 0.18 + Math.max(0, sw) * 0.18;
+          EU.leftArm.sh.rotation.x = 0.12 - sw * 0.24;   // 【修复顺拐】肩摆与同侧腿反相,肘屈跟随本臂后摆
+          EU.rightArm.sh.rotation.x = 0.12 + sw * 0.24;
+          EU.leftArm.el.rotation.x = 0.18 + Math.max(0, sw) * 0.18;
+          EU.rightArm.el.rotation.x = 0.18 + Math.max(0, -sw) * 0.18;
         }
         EU.head.rotation.y *= 0.9; EU.head.rotation.x *= 0.9;
         // 身体随步起伏:每步一浮一沉(低重力滞空段拉长)+ 微前倾 + 重心侧摆;

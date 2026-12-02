@@ -67,7 +67,25 @@
       tvGroup.position.set(HX - 6.55, F + 1.45, HZ);
       tvGroup.rotation.y = Math.PI / 2;
       group.add(tvGroup);
-      var tvFrame = box(MARS.matLambert(T.metalDark), 0, -0.08, 0.03, 0.12, 1.5, 2.5, false);
+      /* 曲面屏(2026-12 改):平面几何沿水平方向弯成圆弧(曲率半径 4m,
+         中央凹进、两侧边缘朝观众探出,即屏幕向内弯),尺寸/位置与原平面屏一致。
+         【修复】原边框盒的宽/深参数与 tvGroup 的 90° 旋转不匹配,实际生成了一块
+         沿东西向的薄板:横穿屏幕中线、顶端还高出屏幕 0.76m —— 就是电视顶上
+         「卡着的东西」;现边框与屏幕同为曲面片,居中对齐,不再有凸出物 */
+      function bendGeo(w, h) {
+        var geo = new THREE.PlaneGeometry(w, h, 32, 1);
+        var pos = geo.attributes.position;
+        var RC = 4.0;
+        for (var vi = 0; vi < pos.count; vi++) {
+          var vx = pos.getX(vi);
+          pos.setZ(vi, RC - Math.sqrt(RC * RC - vx * vx));
+        }
+        geo.computeVertexNormals();
+        return geo;
+      }
+      var tvFrame = new THREE.Mesh(bendGeo(2.5, 1.5),
+        MARS.matLambert(T.metalDark, { side: THREE.DoubleSide }));
+      tvFrame.position.set(0, 0, 0.02);
       tvGroup.add(tvFrame);
       /* —— 动态电视画面 —— */
       var tvCanvas = document.createElement('canvas');
@@ -77,7 +95,7 @@
       tvTex.magFilter = THREE.NearestFilter;
       tvTex.colorSpace = THREE.SRGBColorSpace;
       var tvScreen = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.3, 1.32),
+        bendGeo(2.3, 1.32),
         new THREE.MeshBasicMaterial({ map: tvTex })
       );
       tvScreen.position.set(0, 0, 0.11);

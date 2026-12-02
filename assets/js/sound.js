@@ -14,8 +14,23 @@
  *     直升机在火星飞行声(10 s 循环,低沉 84 Hz 桨叶嗡鸣,本身
  *     含蓄),巡逻无人机飞行时循环播放,跟随无人机位置、按与
  *     相机距离衰减,停靠时静默。
- * 仍为合成(尚无录音):再入呼啸/等离子噼啪、下放液压、
- * 夹紧/落座声、餐厅滋滋声、温室水雾嘶声、轮式滚动哒声。
+ *   · 液压 assets/audio/hydraulics.mp3 —— Freesound CC0 液压
+ *     实录(11 s 循环),星舰被筷子捕获后下放阶段播放(增益窗口
+ *     仍由 landingFrame 随时间轴驱动),替代合成液压噪声层。
+ *   · 餐厅 assets/audio/restaurant-sizzle.mp3 —— 煎锅滋滋实录
+ *     (8 s 循环),相机在餐厅穹顶内时经 dineBus 播放,替代合成
+ *     滋滋声与随机餐具轻碰声(录音在场时不再叠合成碗碟声)。
+ *   · 温室 assets/audio/greenhouse-mist.mp3 —— Freesound CC0
+ *     喷雾实录(3.6 s 循环),相机在温室穹顶内时经 greenBus 播放
+ *     (增益带 0.35 Hz 脉动,与喷雾球脉动同频),替代合成水雾嘶声。
+ *   · 气闸门 assets/audio/airlock-open.mp3 / airlock-close.mp3
+ *     —— 气闸门与拱廊感应门开/关各一段实录(开:气压嘶声+伺服+
+ *     锁扣;关:伺服+滑动+重关门声)。update 每帧轮询 ZONES.doors
+ *     的 target 跳变:由关→开播开门声、由开→关播关门声,音量按
+ *     门与相机距离衰减(22 m 外不可闻),每门 0.8 s 防抖。
+ * 仍为合成(尚无录音):再入呼啸/等离子噼啪、夹紧/落座声、
+ * 轮式滚动哒声。上述 5 段新录音同样走 loadBuffer 解码,失败
+ * 时自动回退到各自原来的合成音源,不静默。
  * 指令长迎宾语音 assets/audio/commander-welcome.mp3 不变,
  * 由 playWelcome 管理(开场拉近迎宾位播一次,跟随开关)。
  *
@@ -36,7 +51,7 @@
  *     · 离轨/翻转/悬停:真实发动机录音循环,增益随 thrust^1.25,
  *       playbackRate 随油门 0.92–1.10 微调;捕获后 thrust=0 停。
  *     · 再入 t≈5.0–8.8(plasma>0):合成气动呼啸 + 等离子噼啪(保留)
- *     · 下放 t≈24.7–32.0:合成液压噪声层(保留)
+ *     · 下放 t≈24.7–32.0:真实液压录音循环(增益窗口同前)
  *   一次性事件 landingEvent('clamp'|'seat') 合成声保留。
  *   finish/跳过走 landingEnd() 平滑收尾。
  *
@@ -48,10 +63,16 @@
  *   脚步声:步态相位触发真实碎石脚步片段,音量按距离衰减
  *   (>13 m 不可闻);狗/机器人以速率与音量区分;轮式机器人
  *   滚动哒声仍为合成。FPV 用 fpv.bob 步相触发自己的脚步。
- *   场景细节(合成,保留):餐厅滋滋/餐具、温室水雾;运动馆无声。
+ *   场景细节(真实录音):餐厅滋滋、温室水雾;运动馆无声。
+ *   气闸门/感应门开闭声同走 update:轮询门 target 跳变触发
+ *   对应开/关录音,按门到相机的距离衰减,跟随环境声总开关。
  *   无人机巡逻声同走 update:真实机智号录音循环挂 droneGain,
  *   每帧按 MARS.drone 与相机的距离设增益(45 m 外不可闻),
  *   userData.docked(沙尘暴返航停靠)时目标增益为 0。
+ *   大气层门控:太空没有空气传声 —— 风声/餐厅/温室/无人机经
+ *   atmoBus 总线、脚步/滚动/门声经 atmoLevel 镜像,统一按
+ *   「太空俯瞰中 或 相机离地过远」在 update 里淡出到 0、回
+ *   地面淡回;着陆全程(landingLive)与指令长语音不受影响。
  * 开关按钮 #soundBtn 在 index.html;总线 master 统一过开关淡入淡出。
  * ============================================================ */
 (function () {
@@ -65,6 +86,7 @@
 
   /* ---- 真实录音 AudioBuffer(decodeAudioData 异步填充) ---- */
   var windBuffer = null, engineBuffer = null, footstepBuffer = null, droneBuffer = null;
+  var airlockOpenBuffer = null, airlockCloseBuffer = null;   // 气闸门开/关录音(触发时建源播放)
   var engineSrc = null;       // 发动机循环源(landingFrame 调其 playbackRate)
   var droneGain = null;       // 无人机巡逻声增益(update 按距离调)
 
@@ -72,6 +94,8 @@
   var windBus = null;         // 室外风声
   var dineBus = null;         // 餐厅细节(滋滋/餐具)
   var greenBus = null;        // 温室水雾
+  var atmoBus = null;         // 大气层总线:风声/餐厅/温室/无人机都经它再进 master;增益由 update 按太空模式+相机离地距离调(太空无大气→0)
+  var atmoLevel = 1;          // atmoBus 的 JS 侧平滑镜像(脚步/滚动/门声等一次性音效在触发处乘它)
 
   /* ---- 着陆合成 ---- */
   var engGain = null, roarGain = null, roarBP = null;
@@ -133,10 +157,16 @@
     master.gain.value = 0;
     master.connect(ctx.destination);
 
+    /* 大气层总线:所有地面环境声先过它再进 master —— 相机升到
+     * 太空(太空俯瞰/离地过远)时 update 把它淡到 0,回地面淡回 1 */
+    atmoBus = ctx.createGain();
+    atmoBus.gain.value = 1;
+    atmoBus.connect(master);
+
     /* ================= 室外:火星风声(真实录音循环,挂 windBus) ================= */
     windBus = ctx.createGain();
     windBus.gain.value = 1;
-    windBus.connect(master);
+    windBus.connect(atmoBus);
     (function buildWind() {
       var windGain = ctx.createGain();
       windGain.gain.value = 0.85;
@@ -186,10 +216,19 @@
       if (buf) footstepBuffer = buf;
     });
 
+    /* 气闸门开/关录音预解码(门 target 跳变时触发,无拉取延迟;
+     * 未解码完成/失败时 playAirlock 回退合成声) */
+    loadBuffer('assets/audio/airlock-open.mp3', function (buf) {
+      if (buf) airlockOpenBuffer = buf;
+    });
+    loadBuffer('assets/audio/airlock-close.mp3', function (buf) {
+      if (buf) airlockCloseBuffer = buf;
+    });
+
     /* ================= 无人机巡逻:机智号实录循环(增益由 update 按距离调) ================= */
     droneGain = ctx.createGain();
     droneGain.gain.value = 0;
-    droneGain.connect(master);
+    droneGain.connect(atmoBus);
     loadBuffer('assets/audio/drone-patrol.mp3', function (buf) {
       if (!buf) { buildSynthDrone(droneGain); return; }
       droneBuffer = buf;
@@ -214,45 +253,80 @@
     /* ================= 餐厅细节:油爆滋滋(阿铁在灶台) ================= */
     dineBus = ctx.createGain();
     dineBus.gain.value = 0;
-    dineBus.connect(master);
+    dineBus.connect(atmoBus);
     (function buildDine() {
-      var s = loopNoise();
-      var hp = ctx.createBiquadFilter();
-      hp.type = 'highpass';
-      hp.frequency.value = 5200;
-      var g = ctx.createGain();
-      g.gain.value = 0.010;
-      s.connect(hp);
-      hp.connect(g);
-      g.connect(dineBus);
-      s.start();
-      dineBus._sizzle = g;      // update 里随机微调,模拟油锅起伏
+      loadBuffer('assets/audio/restaurant-sizzle.mp3', function (buf) {
+        if (!buf) { buildSynthDine(); return; }
+        /* 真实煎锅滋滋循环:恒定增益,不设 _sizzle —— update 的
+         * 合成滋滋起伏微调与随机餐具轻碰只对回退合成链生效,
+         * 录音在场时不再叠碗碟声(任务要求一并替代) */
+        var src = loopBuffer(buf);
+        var g = ctx.createGain();
+        g.gain.value = 0.5;
+        src.connect(g);
+        g.connect(dineBus);
+        src.start();
+        dineBus._real = g;
+      });
+      function buildSynthDine() {
+        var s = loopNoise();
+        var hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = 5200;
+        var g = ctx.createGain();
+        g.gain.value = 0.010;
+        s.connect(hp);
+        hp.connect(g);
+        g.connect(dineBus);
+        s.start();
+        dineBus._sizzle = g;      // update 里随机微调,模拟油锅起伏
+      }
     })();
 
     /* ================= 温室细节:雾培水雾嘶声 ================= */
     greenBus = ctx.createGain();
     greenBus.gain.value = 0;
-    greenBus.connect(master);
+    greenBus.connect(atmoBus);
     (function buildGreen() {
-      var s = loopNoise();
-      var bp = ctx.createBiquadFilter();
-      bp.type = 'bandpass';
-      bp.frequency.value = 950;
-      bp.Q.value = 0.8;
-      var g = ctx.createGain();
-      g.gain.value = 0.035;
-      /* 喷雾脉动与 greenhouse.js 的 mist 脉动同频(2.2 rad/s ≈ 0.35Hz) */
-      var lfo = ctx.createOscillator();
-      lfo.frequency.value = 0.35;
-      var lfoG = ctx.createGain();
-      lfoG.gain.value = 0.014;
-      lfo.connect(lfoG);
-      lfoG.connect(g.gain);
-      lfo.start();
-      s.connect(bp);
-      bp.connect(g);
-      g.connect(greenBus);
-      s.start();
+      loadBuffer('assets/audio/greenhouse-mist.mp3', function (buf) {
+        if (!buf) { buildSynthGreen(); return; }
+        /* 真实喷雾录音循环:增益带 0.35 Hz 脉动,与 greenhouse.js
+         * 喷雾球的视觉脉动同频(2.2 rad/s),喷雾感不丢 */
+        var src = loopBuffer(buf);
+        var g = ctx.createGain();
+        g.gain.value = 0.45;
+        var lfo = ctx.createOscillator();
+        lfo.frequency.value = 0.35;
+        var lfoG = ctx.createGain();
+        lfoG.gain.value = 0.12;
+        lfo.connect(lfoG);
+        lfoG.connect(g.gain);
+        lfo.start();
+        src.connect(g);
+        g.connect(greenBus);
+        src.start();
+      });
+      function buildSynthGreen() {
+        var s = loopNoise();
+        var bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.value = 950;
+        bp.Q.value = 0.8;
+        var g = ctx.createGain();
+        g.gain.value = 0.035;
+        /* 喷雾脉动与 greenhouse.js 的 mist 脉动同频(2.2 rad/s ≈ 0.35Hz) */
+        var lfo = ctx.createOscillator();
+        lfo.frequency.value = 0.35;
+        var lfoG = ctx.createGain();
+        lfoG.gain.value = 0.014;
+        lfo.connect(lfoG);
+        lfoG.connect(g.gain);
+        lfo.start();
+        s.connect(bp);
+        bp.connect(g);
+        g.connect(greenBus);
+        s.start();
+      }
     })();
 
     /* ================= 着陆:发动机(土星五号实录循环,增益随油门) ================= */
@@ -309,18 +383,28 @@
     reGain.connect(master);
     re.start();
 
-    /* ================= 着陆:下放液压层 ================= */
-    var hy = loopNoise();
-    var hyBP = ctx.createBiquadFilter();
-    hyBP.type = 'bandpass';
-    hyBP.frequency.value = 780;
-    hyBP.Q.value = 2.2;
+    /* ================= 着陆:下放液压层(真实液压录音循环) =================
+     * hydroGain 仍是 landingFrame 驱动的增益窗口(下放段才有值),
+     * 录音常转、靠增益开合,与原合成链行为完全一致。 */
     hydroGain = ctx.createGain();
     hydroGain.gain.value = 0;
-    hy.connect(hyBP);
-    hyBP.connect(hydroGain);
     hydroGain.connect(master);
-    hy.start();
+    loadBuffer('assets/audio/hydraulics.mp3', function (buf) {
+      if (!buf) { buildSynthHydro(hydroGain); return; }
+      var src = loopBuffer(buf);
+      src.connect(hydroGain);
+      src.start();
+    });
+    function buildSynthHydro(out) {
+      var hy = loopNoise();
+      var hyBP = ctx.createBiquadFilter();
+      hyBP.type = 'bandpass';
+      hyBP.frequency.value = 780;
+      hyBP.Q.value = 2.2;
+      hy.connect(hyBP);
+      hyBP.connect(out);
+      hy.start();
+    }
   }
 
   /* ---------- 开关 / 解锁 ---------- */
@@ -476,6 +560,7 @@
    * 整段循环感;速率/音量按 kind 区分,音量已由 distVol 按距离
    * 衰减。录音未解码完成时回退到原合成闷响,不丢步声。 */
   function footstep(vol, kind) {
+    vol *= atmoLevel;         // 太空里没有空气传声:地面音效一并静默(着陆/语音不走这里)
     if (vol <= 0.004) return;
     if (!ctx || ctx.state !== 'running' || !on) return;
     if (!footstepBuffer) {
@@ -628,7 +713,7 @@
       if (r.acc > 0.55) {
         r.acc = 0;
         var dx2 = o.position.x - cam.position.x, dz2 = o.position.z - cam.position.z;
-        var rv = distVol(Math.sqrt(dx2 * dx2 + dz2 * dz2)) * 0.30;
+        var rv = distVol(Math.sqrt(dx2 * dx2 + dz2 * dz2)) * 0.30 * atmoLevel;
         if (rv > 0.004) burst(0.03, 'bandpass', 1050, 1.4, rv, 0.03);
       }
     }
@@ -655,6 +740,26 @@
       burst(0.03, 'highpass', 2600, 0.6, 0.05 + Math.random() * 0.10 * crackleAmt, 0.03);
     }
 
+    /* 大气层门控:太空没有大气,地面环境声在太空里必须全灭 ——
+     * 风声/餐厅/温室/无人机经 atmoBus 总线淡出,脚步/轮式滚动/
+     * 气闸门声在触发处乘 JS 侧镜像 atmoLevel。判定:太空俯瞰中
+     * (上升/环绕阶段强制 0;下降途中放行高度判定,让风声随接近
+     * 地面渐回)或相机离基地 220 m 起淡出、500 m 全灭(鸟瞰最高
+     * 约 175 m 不受影响)。着陆全程豁免:landingLive 期间不动
+     * (发动机声与着陆段风声维持原逻辑,指令长语音本就不走这
+     * 条链)。回地面后目标回到 1,约 1.5 s 淡入。 */
+    var atmoTarget = 1;
+    if (!landingLive) {
+      atmoTarget = 1 - MARS.clamp((cam.position.length() - 220) / 280, 0, 1);
+      var sr = MARS.spaceRef;
+      if (sr && sr.isOn()) {
+        var fl = sr.flight();
+        if (!fl || fl.phase === 'up') atmoTarget = 0;
+      }
+    }
+    atmoLevel += (atmoTarget - atmoLevel) * Math.min(1, dt * 1.4);
+    if (atmoBus) ramp(atmoBus.gain, atmoTarget, 0.6);
+
     /* 场景判定 4 Hz 足够(切换本身有约 1.5 s 交叉淡化,不怕判定迟半拍) */
     zoneTick += dt;
     if (zoneTick >= 0.25 || zoneKey === undefined) {
@@ -669,7 +774,8 @@
       }
     }
 
-    /* 餐厅油锅起伏:滋滋声增益随机微调 + 偶发餐具轻碰(仅餐厅内) */
+    /* 餐厅油锅起伏(仅合成回退链:_sizzle 只在录音加载失败时存在;
+     * 真实滋滋录音在场时本段整体跳过,也不再叠合成餐具轻碰声) */
     if (zoneKey === 'dine' && dineBus._sizzle) {
       sizzleTick += dt;
       if (sizzleTick > 0.4) {
@@ -687,6 +793,55 @@
     updateWalkers(dt, cam);
     updateSelfSteps();
     updateDrone(cam);
+    updateDoors(cam);
+  }
+
+  /* ---------- 气闸门 / 感应门开闭声 ----------
+   * dome.update 每帧先于 sound.update 运行并写好每扇门的 target
+   * (1=要开,0=要关,含气闸 ctl 强制顺序),这里只认 target 跳变:
+   * 0→1 播开门录音,1→0 播关门录音,与门板开始滑动同一帧触发。
+   * 音量按门(x,z,门洞高约 1.6 m)到相机的距离平方衰减,22 m 外
+   * 不可闻;每扇门 0.8 s 防抖,站在感应边缘反复横跳不会连发。
+   * 录音未解码/加载失败时回退合成:开=气压嘶声+锁扣轻响,
+   * 关=滑动嘶声+沉重落锁。master 总线即环境声开关,自动跟随。 */
+  function playAirlock(opening, vol) {
+    vol *= atmoLevel;         // 同 footstep:太空俯瞰时门声不可闻(本身也有 22 m 距离门)
+    if (vol <= 0.004) return;
+    if (!ctx || ctx.state !== 'running' || !on) return;
+    var buf = opening ? airlockOpenBuffer : airlockCloseBuffer;
+    if (!buf) {
+      if (opening) { burst(0.4, 'highpass', 1600, 0.6, vol * 0.5, 0.4); ping(1240, vol * 0.25, 0.12); }
+      else { burst(0.3, 'bandpass', 700, 0.8, vol * 0.5, 0.3); thump(58, vol * 0.7, 0.22); }
+      return;
+    }
+    var s = ctx.createBufferSource();
+    s.buffer = buf;
+    var g = ctx.createGain();
+    g.gain.value = Math.min(1, vol);
+    s.connect(g);
+    g.connect(master);
+    s.start(ctx.currentTime);
+  }
+  function updateDoors(cam) {
+    var Z = MARS.ZONES;
+    if (!Z || !Z.doors || !ctx) return;
+    var now = ctx.currentTime;
+    for (var i = 0; i < Z.doors.length; i++) {
+      var d = Z.doors[i];
+      var tgt = (d.target != null) ? d.target : (d.open > 0.5 ? 1 : 0);
+      if (d._sndTgt === undefined) { d._sndTgt = tgt; d._sndLast = 0; continue; }
+      if (tgt !== d._sndTgt) {
+        d._sndTgt = tgt;
+        if (now - (d._sndLast || 0) > 0.8) {
+          d._sndLast = now;
+          var dx = d.x - cam.position.x, dz = d.z - cam.position.z;
+          var dy = 1.6 - cam.position.y;
+          var dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+          var k = MARS.clamp(1 - dist / 22, 0, 1);
+          playAirlock(tgt === 1, 0.95 * k * k);
+        }
+      }
+    }
   }
 
   /* 无人机巡逻声:跟随 MARS.drone 实时位置,45 m 内按距离衰减

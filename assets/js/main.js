@@ -427,30 +427,41 @@
     }
 
     /* ---- 太空视角:不再是瞬切高空,而是一段从地面逐渐上升、
-       直至火星轨道空间站的飞行。按 5 / 点「太空俯瞰」启动上升:
-       镜头从当前机位沿三次贝塞尔曲线先爬升到基地上空约 200 m
-       (基地在下方缩小、地形方块与 planetBall 的星球弧度显现),
-       再弧线飞向空间站、减速停在站外约 37 m 的观景点(站体居中、
-       火星与基地在下方);全程约 15 s,慢-快-慢缓动,途中 #spaceAlt
-       显示高度读数。到达后转为以空间站为中心的环绕控制:拖动绕
-       站旋转、滚轮/双指缩放 20–1500 m(拉远看星球弧度与下方小点
-       似的基地)。按 1 / 再按 5 / Esc 启动约 18 s 的平滑下降,沿
-       曲线飞回进入前保存的地面环绕机位(SPACE_HOME),不瞬切。
-       飞行中拖动/滚轮/双指输入被屏蔽,setView 只接受 orbit/space
-       (互相反向:上升中按 1/5/Esc 转下降,下降中按 5 转上升)。
-       exitSpace 仍是硬退出,供 goTo / focusPoint / FPV / 附身等
-       内部调用方即时接管镜头时使用。雾距由渲染循环按 spaceMode
-       + 相机高度渐变放远,上升途中不吞球面、下降落回时平滑收回。 ---- */
+       直至火星轨道高度的飞行。按 5 / 点「太空俯瞰」启动上升:
+       镜头从当前机位沿三次贝塞尔曲线全程单调爬升(控制点高度
+       按起点→终点高度等比内插,不先降后升),飞向一个能把整个
+       火星球体框进画面的轨道观景点 —— 与开场星舰入轨段
+       (PH0/PH1)同一套构图:按当前 fov/宽高比反推相机到球心
+       距离,火星盘面占画面下部,轨道空间站只作为盘面附近的一
+       个小亮点/小目标留在视野里,不再是环绕焦点。全程约 15 s,
+       慢-快-慢缓动,途中 #spaceAlt 显示高度读数。到达后转为以
+       火星球心方向为中心的环绕控制:拖动绕星球旋转、滚轮/双
+       指缩放 4500–14000 m。按 1 / 再按 5 / Esc 启动约 18 s 的
+       平滑下降,沿曲线飞回进入前保存的地面环绕机位
+       (SPACE_HOME),不瞬切。飞行中拖动/滚轮/双指输入被屏蔽,
+       setView 只接受 orbit/space(互相反向:上升中按 1/5/Esc
+       转下降,下降中按 5 转上升)。exitSpace 仍是硬退出,供
+       goTo / focusPoint / FPV / 附身等内部调用方即时接管镜头
+       时使用。太空全程隐藏 planetBall(半径 5000 的俯瞰球会
+       挡住火星球)与天空穹顶(相机在它之外会多出一块圆盘),
+       与入轨段同理;下降落地 / 硬退出时恢复。雾距由渲染循环
+       按 spaceMode + 相机离地距离渐变放远,相机远平面也在太
+       空期间临时放宽(竖屏时观景点距球心可达 8000 m+)。 ---- */
     var spaceMode = false;
     var spaceFlight = null;      // {phase:'up'|'down', t, dur, p0..p3, l0, l1, look}
     var SPACE_HOME = null;       // 进入太空视角前的地面环绕状态快照(下降目的地)
-    /* 太空视角的目的地 = 轨道亮点的实时位置:空间站在 300 km 真
-       实轨道上运行(starship.js 的 MARS.depotOrbitPos,周期 113
-       分钟),SPACE_STATION 是它的本地镜像,进入太空视角时、上升
-       途中、环绕期间持续从亮点刷新。旧的低空点 (95,78,-105) 只
-       是导览特写的集结示意位,不再作为太空视角的目的地。 */
+    /* 空间站在 300 km 真实轨道上运行(starship.js 的
+       MARS.depotOrbitPos,周期 113 分钟),SPACE_STATION 是它的
+       本地镜像,进入太空视角时、上升途中持续从亮点刷新 —— 它
+       只用来定观景点方向(让空间站留在盘面附近入画),不再是
+       飞行终点或环绕中心。旧的低空点 (95,78,-105) 只是导览特
+       写的集结示意位,不再作为太空视角的目的地。 */
     var SPACE_STATION = new THREE.Vector3(95, 78, -105);
     if (MARS.depotOrbitPos) SPACE_STATION.copy(MARS.depotOrbitPos);
+    /* 火星球(mars.js marsBall):球心与半径,太空俯瞰的构图基准 */
+    var SPACE_BC = new THREE.Vector3(0, -1530, -900);
+    var SPACE_BR = 1900;
+    var SPACE_LOOK = SPACE_BC.clone();   // 当前观景点的注视点(球心沿画面上方偏移,盘面落进画面下部)
     var spaceAltEl = document.getElementById('spaceAlt');
     var spaceAltTimer = 0;
     MARS.spaceRef = {              // 调试/探针用(与 possessRef/fpvRef 同例)
@@ -470,19 +481,37 @@
       );
       return out;
     }
-    /* 观景点:空间站背离基地一侧偏上,距站约 37 m —— 看向站体时,
-       基地与火星弧面正好落在站体下方入画 */
-    function stationViewPos(out) {
-      var len = Math.hypot(SPACE_STATION.x, SPACE_STATION.z) || 1;
-      out.set(
-        SPACE_STATION.x + SPACE_STATION.x / len * 34,
-        SPACE_STATION.y + 15,
-        SPACE_STATION.z + SPACE_STATION.z / len * 34
-      );
-      return out;
+    /* 观景点:与开场入轨段(PH0/PH1)同一套构图 —— 相机落在
+       「球心 → 空间站」方向延长线上、按当前 fov/宽高比反推的
+       距离处(rho = 盘面目标角半径,取占画面下部约 2/3 与当前
+       宽高比能框全两者较小值),注视点沿画面上方偏移 drop,
+       整颗火星盘面落进画面下部;空间站(轨道半径 2068,仅比球
+       半径大 168)天然贴在盘面边缘附近入画,只是一个小亮点。
+       方向 y 分量钳在 ≥0.30:空间站转到星球下方时相机不跟着
+       钻到地表之下,仍从上方看整颗星球(此时站体在星球背面,
+       物理上看不见,绕过来即重新入画)。 */
+    var _mvDir = new THREE.Vector3(), _mvUp = new THREE.Vector3();
+    function marsViewPos(outPos, outLook) {
+      _mvDir.copy(SPACE_STATION).sub(SPACE_BC).normalize();
+      if (_mvDir.y < 0.30) {
+        _mvDir.y = 0.30;
+        if (Math.hypot(_mvDir.x, _mvDir.z) < 0.2) _mvDir.z += 0.95;   // 站体恰在球心正下方时保住朝向基地方向
+        _mvDir.normalize();
+      }
+      var vHalf = camera.fov * Math.PI / 360;
+      var hHalf = Math.atan(Math.tan(vHalf) * camera.aspect);
+      var rho = Math.min(0.335, Math.min(vHalf, hHalf) * 0.94);
+      var distC = SPACE_BR / Math.sin(rho);            // 相机到球心距离
+      outPos.copy(SPACE_BC).addScaledVector(_mvDir, distC);
+      _mvUp.set(0, 1, 0).addScaledVector(_mvDir, -_mvDir.y);
+      if (_mvUp.lengthSq() < 0.01) _mvUp.set(1, 0, 0).addScaledVector(_mvDir, -_mvDir.x);
+      _mvUp.normalize();
+      var drop = distC * Math.tan(vHalf - rho);        // 注视点抬到球心上方:星球落进画面下部(与入轨段同式)
+      outLook.copy(SPACE_BC).addScaledVector(_mvUp, drop);
+      return outPos;
     }
     function enterSpace() {
-      if (spaceMode && !spaceFlight) return;                    // 已在站旁环绕
+      if (spaceMode && !spaceFlight) return;                    // 已在轨道观景点环绕
       if (spaceFlight && spaceFlight.phase === 'up') return;   // 已在上升
       if (!SPACE_HOME) {
         SPACE_HOME = {
@@ -494,26 +523,29 @@
         CTRL_SAVE = { minPhi: ctrl.minPhi, maxPhi: ctrl.maxPhi, minR: ctrl.minR, maxR: ctrl.maxR };
       }
       spaceMode = true;
-      MARS.depotShow = true;   // 上升全程:站体模型在轨道亮点处现身,飞向它、看着它由小变大(常态它只是轨道上的一颗亮点)
-      if (world.marsBall) world.marsBall.visible = true;   // 太空俯瞰全程:火星球体显示(它平时只在着陆轨道段出现,不打开就是绕着一颗看不见的球转)
-      if (MARS.depotOrbitPos) SPACE_STATION.copy(MARS.depotOrbitPos);   // 目的地 = 亮点此刻的在轨位置
+      MARS.depotShow = true;   // 太空全程:站体模型在轨道亮点处现身 —— 在观景点它只是盘面旁的一个小目标(常态它只是轨道上的一颗亮点)
+      if (world.marsBall) world.marsBall.visible = true;   // 太空俯瞰全程:火星球体显示(它平时只在着陆轨道段出现)
+      if (world.planetBall) world.planetBall.visible = false;   // 俯瞰球(半径 5000)会整个挡住火星球,太空期间藏起(与入轨段藏 near 同理)
+      if (world.sky) world.sky.visible = false;   // 天空穹顶只罩着基地(半径 640),太空机位在它之外,免得在星球旁多出一块渐变圆盘(与入轨段同理)
+      camera.far = 20000; camera.updateProjectionMatrix();   // 观景点距球心可达 8000 m+,远平面临时放宽,落地恢复 6000
+      if (MARS.depotOrbitPos) SPACE_STATION.copy(MARS.depotOrbitPos);   // 观景点方向 = 亮点此刻的在轨方向
       viewMode = 'space'; syncViewBar();
-      var dest = stationViewPos(new THREE.Vector3());
+      var dest = marsViewPos(new THREE.Vector3(), SPACE_LOOK);
       var p0 = camera.position.clone();
-      var p1 = p0.clone();                                       // 先近垂直爬升到基地上空
-      p1.x *= 0.55; p1.z *= 0.55; p1.y = Math.max(p0.y + 120, 300);
-      var p2 = dest.clone();                                     // 再从站外上方弧线接近、减速停靠
-      p2.x += (dest.x - SPACE_STATION.x) * 2.2;
-      p2.z += (dest.z - SPACE_STATION.z) * 2.2;
-      p2.y = dest.y + 150;
+      var y0 = p0.y;
+      var p1 = p0.clone();                                       // 先向基地轴线收拢着爬升
+      p1.x *= 0.45; p1.z *= 0.45;
+      p1.y = MARS.lerp(y0, dest.y, 0.30);                        // 控制点高度按起点→终点等比内插:全程单调上升,不先降后升
+      var p2 = dest.clone().lerp(SPACE_BC, 0.45);                // 再沿球心→观景点走廊弧线飞出、减速停靠
+      p2.y = MARS.lerp(y0, dest.y, 0.75);
       spaceFlight = {
-        phase: 'up', t: 0, dur: 15,
+        phase: 'up', t: 0, dur: 15, y0: y0,
         p0: p0, p1: p1, p2: p2, p3: dest,
-        l0: ctrl.target.clone(), l1: SPACE_STATION.clone(), look: ctrl.target.clone()
+        l0: ctrl.target.clone(), l1: SPACE_LOOK.clone(), look: ctrl.target.clone()
       };
       spaceAltTimer = 1;                                         // 首帧即刷高度读数
       if (spaceAltEl) spaceAltEl.classList.add('on');
-      MARS.ui.showTip('🚀 正在上升至火星轨道空间站 · 全程约 15 秒 · 途中按 1 / 5 / Esc 可随时下降返回', 5600);
+      MARS.ui.showTip('🚀 正在上升至火星轨道 · 全程约 15 秒 · 抵达后可看整颗火星 · 途中按 1 / 5 / Esc 可随时下降返回', 5600);
     }
     function startSpaceDescent() {
       if (!spaceMode || !SPACE_HOME) return;
@@ -541,13 +573,16 @@
     function finishSpaceAscent() {
       spaceFlight = null;
       if (spaceAltEl) spaceAltEl.classList.remove('on');
-      /* 环绕中心 = 空间站;缩放 20 m(看站体细节)–1500 m(看星球弧度);
-         极角钳在站体水平面以上,火星始终在下方 */
-      ctrl.minPhi = 0.05; ctrl.maxPhi = 1.45; ctrl.minR = 20; ctrl.maxR = 1500;
-      ctrl.target.copy(SPACE_STATION); ctrl.tTarget.copy(SPACE_STATION);
+      /* 环绕中心 = 观景点注视点(球心沿画面上方偏移处,与上升终点
+         的看向一致,接管不跳帧);缩放 4500 m(盘面近满框)–14000 m
+         (整颗星球带大片星空);极角放宽到略过赤道面,可绕着星球
+         转到侧面/上方看,最小半径已扣除注视点偏移,相机不会钻
+         进星球内部 */
+      ctrl.minPhi = 0.05; ctrl.maxPhi = 1.66; ctrl.minR = 4500; ctrl.maxR = 14000;
+      ctrl.target.copy(SPACE_LOOK); ctrl.tTarget.copy(SPACE_LOOK);
       syncControlFromCamera();
       viewMode = 'space'; syncViewBar();
-      MARS.ui.showTip('🛰 已抵达火星轨道空间站:拖动绕站环绕 · 滚轮/双指缩放(20–1500 m,拉远看下方火星弧度) · 按 1 / 5 / Esc 下降返回地面', 6800);
+      MARS.ui.showTip('🔴 已抵达火星轨道:整颗火星尽收眼底,轨道空间站只是盘面旁的一个小亮点 · 拖动绕星球环绕 · 滚轮/双指缩放 · 按 1 / 5 / Esc 下降返回地面', 6800);
     }
     function finishSpaceDescent() {
       var home = SPACE_HOME;
@@ -555,6 +590,9 @@
       spaceMode = false;
       MARS.depotShow = false;   // 回到地面:集结站体重新隐藏,天上只剩轨道亮点
       if (world.marsBall) world.marsBall.visible = false;   // 回到地面:火星球体重新隐藏(与着陆交接后的常态一致)
+      if (world.planetBall) world.planetBall.visible = true;   // 俯瞰球恢复(地面/高空俯视的星球弧度靠它)
+      if (world.sky) world.sky.visible = true;   // 天空穹顶恢复
+      camera.far = 6000; camera.updateProjectionMatrix();   // 远平面恢复地面值
       if (spaceAltEl) spaceAltEl.classList.remove('on');
       if (home) {
         ctrl.minPhi = home.minPhi; ctrl.maxPhi = home.maxPhi;
@@ -568,37 +606,25 @@
       viewMode = 'orbit'; syncViewBar();
       MARS.ui.showTip('↩ 已回到地面环绕视角', 3000);
     }
-    /* 太空环绕期间:空间站沿轨道继续运行(约 1.9 m/模拟秒),每帧把
-       环绕中心平移亮点的位移量 —— 相机由 applyCamera 按 target +
-       球面角重算位置,中心平移后相对站体的环绕几何不变,站体始
-       终留在画面中心,而不是停在进入时那一瞬的旧坐标上 */
-    var _spDelta = new THREE.Vector3();
-    function followStationOrbit() {
-      if (!MARS.depotOrbitPos) return;
-      _spDelta.copy(MARS.depotOrbitPos).sub(SPACE_STATION);
-      if (_spDelta.lengthSq() < 1e-10) return;
-      SPACE_STATION.copy(MARS.depotOrbitPos);
-      ctrl.target.add(_spDelta);
-      ctrl.tTarget.add(_spDelta);
-    }
     function updateSpaceFlight(dt) {
       var f = spaceFlight;
       if (!f) return;
       if (f.phase === 'up' && MARS.depotOrbitPos) {
-        /* 上升途中归航:空间站在轨运行,终点 / 接近点 / 视线目标每
-           帧刷新为亮点的实时位置(15 s 内亮点只走约 0.8°,修正平滑) */
+        /* 上升途中归航:空间站在轨运行,观景点方向随亮点实时位置
+           每帧刷新(15 s 内亮点只走约 0.8°,修正平滑;时间倍率调
+           高时也跟得住);控制点高度同步按起点→当前终点高度等比
+           内插重算,贝塞尔高度全程单调,不先降后升 */
         SPACE_STATION.copy(MARS.depotOrbitPos);
-        stationViewPos(f.p3);
-        f.p2.copy(f.p3);
-        f.p2.x += (f.p3.x - SPACE_STATION.x) * 2.2;
-        f.p2.z += (f.p3.z - SPACE_STATION.z) * 2.2;
-        f.p2.y = f.p3.y + 150;
-        f.l1.copy(SPACE_STATION);
+        marsViewPos(f.p3, SPACE_LOOK);
+        f.l1.copy(SPACE_LOOK);
+        f.p1.y = MARS.lerp(f.y0, f.p3.y, 0.30);
+        f.p2.copy(f.p3).lerp(SPACE_BC, 0.45);
+        f.p2.y = MARS.lerp(f.y0, f.p3.y, 0.75);
       }
       f.t += dt;
       var u = MARS.clamp(f.t / f.dur, 0, 1);
       spBezier(_spPos, f.p0, f.p1, f.p2, f.p3, spEase(u));
-      var lu = MARS.clamp((u - 0.08) / 0.84, 0, 1);              // 视线略滞后于位移:先看基地缩小,再锁定空间站
+      var lu = MARS.clamp((u - 0.08) / 0.84, 0, 1);              // 视线略滞后于位移:先看基地缩小,再锁定火星盘面
       lu = lu * lu * (3 - 2 * lu);
       _spLook.lerpVectors(f.l0, f.l1, lu);
       f.look.copy(_spLook);
@@ -610,7 +636,7 @@
         spaceAltTimer = 0;
         var alt = Math.max(0, Math.round(camera.position.y));
         spaceAltEl.textContent = f.phase === 'up'
-          ? '🚀 高度 ' + alt + ' m · 上升至火星轨道空间站'
+          ? '🚀 高度 ' + alt + ' m · 上升至火星轨道'
           : '🛬 高度 ' + alt + ' m · 下降返回地面';
       }
       if (u >= 1) {
@@ -623,6 +649,9 @@
       spaceMode = false;
       MARS.depotShow = false;
       if (world.marsBall) world.marsBall.visible = false;   // 瞬切离开太空视角:火星球体同样收起
+      if (world.planetBall) world.planetBall.visible = true;   // 俯瞰球 / 天空穹顶 / 远平面一并恢复
+      if (world.sky) world.sky.visible = true;
+      camera.far = 6000; camera.updateProjectionMatrix();
       SPACE_HOME = null;
       if (spaceAltEl) spaceAltEl.classList.remove('on');
       if (CTRL_SAVE) {
@@ -810,13 +839,13 @@
       } else if (mode === 'space') {
         if (spaceFlight && spaceFlight.phase === 'down') { enterSpace(); return; }   // 下降中再按 5:从当前位置反向重新上升
         if (spaceFlight) { startSpaceDescent(); return; }       // 上升中再按 5:与按 1 / Esc 相同,从当前机位平滑反向下降
-        if (spaceMode) { startSpaceDescent(); return; }          // 已在站旁环绕时再按 5:平滑下降返回地面
+        if (spaceMode) { startSpaceDescent(); return; }          // 已在轨道环绕时再按 5:平滑下降返回地面
         if (fpv.on) exitFPV();
         if (possess.on) exitPossess(true);
         exitTop();
         enterSpace();
       } else {
-        /* orbit:太空视角(飞行中/绕站中)按 1 = 平滑下降返回,不瞬切 */
+        /* orbit:太空视角(飞行中/太空环绕中)按 1 = 平滑下降返回,不瞬切 */
         if (spaceMode) { startSpaceDescent(); return; }
         if (fpv.on) exitFPV();
         if (possess.on) exitPossess(true);
@@ -1053,7 +1082,7 @@
               poi: (MARS.POI || []).length,
               fpvApi: typeof MARS.enterFPV,
               view: viewMode,
-              spc: spaceFlight ? (spaceFlight.phase + Math.round(spaceFlight.t)) : (spaceMode ? 'station' : 'off'),
+              spc: spaceFlight ? (spaceFlight.phase + Math.round(spaceFlight.t)) : (spaceMode ? 'mars' : 'off'),
               camY: Math.round(camera.position.y),
               possess: possess.on ? possess.station : '',
               minimap: typeof (MARS.minimap && MARS.minimap.update),
@@ -1356,13 +1385,15 @@
       } else {
         scene.fog.near = 110; scene.fog.far = 620;
       }
-      /* 太空视角:雾距随相机高度渐变放远(升空时平滑展开、下降
-       * 落回时平滑收回),高空时到千米级,否则地形与俯瞰火星球
-       * 会被 620 m 的雾整个吞成雾色 */
+      /* 太空视角:雾距随相机离基地的距离渐变放远(升空时平滑展
+       * 开、下降落回时平滑收回)。按距离而非高度 y:轨道观景点
+       * 相机 y 可以不高但离基地数千米,按 y 算会把盘面旁的空
+       * 间站模型整个吞成雾色;far 放到 16000,站体在约 3700 m
+       * 外仍清晰(火星球本身 fog:false,不受雾影响) */
       if (spaceMode) {
-        var sfk = MARS.clamp((camera.position.y - 10) / 240, 0, 1);
-        scene.fog.near = MARS.lerp(110, 200, sfk);
-        scene.fog.far = MARS.lerp(620, 6500, sfk);
+        var sfk = MARS.clamp((camera.position.length() - 80) / 1200, 0, 1);
+        scene.fog.near = MARS.lerp(110, 300, sfk);
+        scene.fog.far = MARS.lerp(620, 16000, sfk);
       }
 
       world.update(dt);
@@ -1384,7 +1415,6 @@
       if (state.mode === 'landing' && landing && landing.update) {
         landing.update(dt);
       } else {
-        if (spaceMode && !spaceFlight && !fpv.on && !possess.on) followStationOrbit();   // 太空环绕:中心实时跟随在轨运行的空间站
         if (fpv.on) {
           updateFPV(dt);
         } else if (possess.on) {

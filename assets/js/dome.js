@@ -10,7 +10,7 @@
  *   · 运动馆 gym(-29.8,-8.5)R8.5 —— 由 gym.js 填充(低重力运动馆,枢纽直达拱廊)
  *   · 实验室 lab(28,-8)R6.5 —— 由 lab.js 填充(工作区:样本分析/无尘室/冷藏库,
  *     与温室、图书馆直连拱廊 + 枢纽放射支廊;另有居住→维修车间气密连廊)
- *   · 十条透明拱廊连接 + 20 个门框 + 南侧主气闸(栈桥)
+ *   · 十一条透明拱廊连接 + 22 个门框 + 南侧主气闸(栈桥)
  *   · 西侧三区再规划:hab/gym/dine 间距 6~7m,各有枢纽径向直达廊
  *   · 科技感穹壳:低反射玻璃 + 蜂窝地板 + 裙环灯带(无内部支撑架,空间通透)
  * 导出 MARS.ZONES(第一人称可行走区域)
@@ -46,7 +46,8 @@
     { ax: 10.15, az: -2.90, bx: 22.18, bz: -6.34 },   // hub → lab(放射支廊:枢纽换乘直达实验室)
     { ax: 24.12, az: -20.27, bx: 26.18, bz: -13.77 }, // green → lab(工作区高频直连:温室—实验室)
     { ax: 26.08, az: 3.54, bx: 27.01, bz: -2.03 },    // lib → lab(短直连)
-    { ax: -27.01, az: 9.11, bx: -39.5, bz: 1.72 }     // hab → workshop(维修车间气密连廊)
+    { ax: -27.01, az: 9.11, bx: -39.5, bz: 1.72 },    // hab → workshop(维修车间气密连廊)
+    { ax: -15.73, az: -24.23, bx: -16.96, bz: -25.34 } // dine → 辐射避难所(短颈对接:避难所已移至贴餐厅穹顶,入口塔与廊口密封直达,太阳风暴时不出室外即可进入)
   ];
 
   MARS.buildDome = function (scene) {
@@ -488,7 +489,70 @@
       return p;
     }
 
-    /* ================= 透明拱廊 ×4 ================= */
+    /* ---------- 穿壳密封法兰 + 内侧舱壁框 ----------
+     * 每条拱廊在穿过穹壳处套一圈密封法兰:套环抱住管体、内外两片
+     * 环形压板夹住壳面、黑色密封圈贴管、环周螺栓收紧 —— 管子与
+     * 穹壳之间不留可见缝隙;穹顶内侧的连接口再加一道舱壁门框
+     * (门框在壳内面、感应门在其后,成完整的气密舱壁)。
+     * 非穹顶端(维修车间外墙 / 避难所入口塔)只装法兰贴墙收口。 */
+    var mSeal = MARS.matLambert(T.metal, { side: THREE.DoubleSide });
+    var mSealDark = MARS.matLambert(T.metalDark, { side: THREE.DoubleSide });
+    function addSealFlange(px, pz, yaw, tubeR, axisH) {
+      var g = new THREE.Group();
+      g.position.set(px, axisH, pz);
+      g.rotation.y = yaw;
+      group.add(g);
+      var sleeve = new THREE.Mesh(new THREE.CylinderGeometry(tubeR + 0.18, tubeR + 0.18, 0.56, 24, 1, true), mSeal);
+      sleeve.geometry.rotateX(Math.PI / 2);
+      sleeve.castShadow = true;
+      g.add(sleeve);
+      [-0.29, 0.29].forEach(function (zo) {
+        var plate = new THREE.Mesh(new THREE.RingGeometry(tubeR - 0.02, tubeR + 0.38, 24), mSeal);
+        plate.position.z = zo;
+        plate.castShadow = true;
+        g.add(plate);
+      });
+      var gasket = new THREE.Mesh(new THREE.TorusGeometry(tubeR + 0.045, 0.05, 8, 28), mSealDark);
+      g.add(gasket);
+      var nB = tubeR > 2 ? 10 : 8;
+      for (var bi = 0; bi < nB; bi++) {
+        var ba = bi / nB * Math.PI * 2;
+        var bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.64, 6), mSealDark);
+        bolt.geometry.rotateX(Math.PI / 2);
+        bolt.position.set(Math.cos(ba) * (tubeR + 0.25), Math.sin(ba) * (tubeR + 0.25), 0);
+        g.add(bolt);
+      }
+    }
+    function addBulkhead(px, pz, yaw) {
+      /* 内侧舱壁围壁(coaming):粗环箍在壳内面绕住管口,与法兰内压板
+       * 一起把穿壳口收成完整的气密舱壁;其后的感应门框即舱壁门框 */
+      var ring = new THREE.Mesh(new THREE.TorusGeometry(1.92, 0.17, 10, 28), mFrame);
+      ring.position.set(px, F + 0.55, pz);
+      ring.rotation.y = yaw;
+      ring.castShadow = true;
+      group.add(ring);
+    }
+    function sealTubeEnd(ex, ez, yaw) {
+      var best = null, bestScore = 1e9;
+      for (var i = 0; i < DOMES.length; i++) {
+        var D = DOMES[i];
+        var d = Math.hypot(ex - D.x, ez - D.z);
+        if (d < D.R + 0.6 && d > D.R - 3.2) {
+          var sc = Math.abs(d - D.R);
+          if (sc < bestScore) { bestScore = sc; best = { D: D, d: d }; }
+        }
+      }
+      if (best) {
+        var ux = (ex - best.D.x) / best.d, uz = (ez - best.D.z) / best.d;
+        var cxp = best.D.x + ux * best.D.R, czp = best.D.z + uz * best.D.R;
+        addSealFlange(cxp, czp, yaw, 1.62, F + 0.55);
+        addBulkhead(cxp - ux * 0.36, czp - uz * 0.36, yaw);
+      } else {
+        addSealFlange(ex, ez, yaw, 1.62, F + 0.55);
+      }
+    }
+
+    /* ================= 透明拱廊 ================= */
     TUBES.forEach(function (tb) {
       var dx = tb.bx - tb.ax, dz = tb.bz - tb.az;
       var len = Math.hypot(dx, dz);
@@ -546,6 +610,9 @@
       // 两端门框
       addPortal(tb.ax, tb.az, yaw);
       addPortal(tb.bx, tb.bz, yaw + Math.PI);
+      // 两端穿壳密封(法兰 + 内侧舱壁框)
+      sealTubeEnd(tb.ax, tb.az, yaw);
+      sealTubeEnd(tb.bx, tb.bz, yaw);
     });
 
     /* ================= 南侧主气闸 + 栈桥 ================= */
@@ -677,6 +744,8 @@
       ramp2.position.set(0, 0.05, 8.4);
       ramp2.receiveShadow = true;
       air.add(ramp2);
+      // 主气闸穿壳密封(与拱廊同标准):法兰套环抱住气闸筒体、压板夹住穹壳面
+      addSealFlange(0, 11.0, 0, 2.15, F + 1.35);
     })();
 
     /* ================= 可行走区域(第一人称用)================= */
@@ -699,8 +768,8 @@
         { x: 5.6, z: 2.6, r: 1.25, h: 0.55 }, { x: -5.6, z: 2.6, r: 1.25, h: 0.55 },
         { x: 4.0, z: -4.3, r: 1.25, h: 0.55 }, { x: -4.0, z: -4.3, r: 1.25, h: 0.55 },
         /* hab:沙发 / 床 / 工作台 / 电视墙 */
-        { x: -28.4, z: 10, r: 1.9, h: 1.0 }, { x: -23.1, z: 13.6, r: 1.8, h: 0.9 },
-        { x: -19.9, z: 7.7, r: 1.5, h: 1.1 }, { x: -29.5, z: 10, r: 1.2, h: 2.2 },
+        { x: -22.9, z: 13.5, r: 1.9, h: 1.0 }, { x: -17.6, z: 17.1, r: 1.8, h: 0.9 },
+        { x: -14.4, z: 11.2, r: 1.5, h: 1.1 }, { x: -24.0, z: 13.5, r: 1.2, h: 2.2 },
         /* lib:中央阅读桌 + 五排书架(东弧) */
         { x: 25, z: 10, r: 1.35, h: 0.95 },
         { x: 25 + Math.cos(-54 * Math.PI / 180) * 6.15, z: 10 + Math.sin(-54 * Math.PI / 180) * 6.15, r: 1.5, h: 2.0 },
@@ -709,25 +778,25 @@
         { x: 25 + Math.cos(27 * Math.PI / 180) * 6.15, z: 10 + Math.sin(27 * Math.PI / 180) * 6.15, r: 1.5, h: 2.0 },
         { x: 25 + Math.cos(54 * Math.PI / 180) * 6.15, z: 10 + Math.sin(54 * Math.PI / 180) * 6.15, r: 1.5, h: 2.0 },
         /* cin:银幕 + 三排座椅(宽条用两圆近似) */
-        { x: 0, z: -34.3, r: 2.6, h: 3.0 },
-        { x: -1.8, z: -31.2, r: 1.9, h: 1.0 }, { x: 1.8, z: -31.2, r: 1.9, h: 1.0 },
-        { x: -1.8, z: -29.2, r: 1.9, h: 1.0 }, { x: 1.8, z: -29.2, r: 1.9, h: 1.0 },
-        { x: -1.8, z: -27.2, r: 1.9, h: 1.0 }, { x: 1.8, z: -27.2, r: 1.9, h: 1.0 },
+        { x: 0, z: -43.3, r: 2.6, h: 3.0 },
+        { x: -1.8, z: -40.2, r: 1.9, h: 1.0 }, { x: 1.8, z: -40.2, r: 1.9, h: 1.0 },
+        { x: -1.8, z: -38.2, r: 1.9, h: 1.0 }, { x: 1.8, z: -38.2, r: 1.9, h: 1.0 },
+        { x: -1.8, z: -36.2, r: 1.9, h: 1.0 }, { x: 1.8, z: -36.2, r: 1.9, h: 1.0 },
         /* green:四条栽培床 + 橘子树 + 水箱 */
         { x: 23.9, z: -25.5, r: 1.7, h: 1.0 }, { x: 20.1, z: -28.5, r: 1.7, h: 1.0 },
         { x: 25.6, z: -24.1, r: 1.7, h: 1.0 }, { x: 18.4, z: -29.9, r: 1.7, h: 1.0 },
         { x: 27.4, z: -28.3, r: 1.1, h: 2.2 }, { x: 25.5, z: -31.3, r: 1.3, h: 2.0 },
         /* dine:餐桌×4 + 出餐台 + 后厨操作台(世界坐标,由 dining.js 本地布局换算) */
-        { x: -23.82, z: -24.49, r: 1.05, h: 0.85 }, { x: -19.17, z: -28.27, r: 1.05, h: 0.85 },
-        { x: -25.04, z: -27.88, r: 1.05, h: 0.85 }, { x: -22.19, z: -30.72, r: 1.05, h: 0.85 },
-        { x: -26.30, z: -29.43, r: 1.6, h: 1.0 }, { x: -23.51, z: -31.70, r: 1.6, h: 1.0 },
-        { x: -28.05, z: -29.68, r: 1.5, h: 1.0 }, { x: -25.85, z: -31.73, r: 1.5, h: 1.0 },
-        { x: -23.40, z: -33.47, r: 1.5, h: 1.0 },
+        { x: -12.76, z: -17.37, r: 1.05, h: 0.85 }, { x: -7.48, z: -20.22, r: 1.05, h: 0.85 },
+        { x: -13.32, z: -20.94, r: 1.05, h: 0.85 }, { x: -9.98, z: -23.18, r: 1.05, h: 0.85 },
+        { x: -11.27, z: -24.31, r: 1.6, h: 1.0 }, { x: -14.09, z: -22.79, r: 1.6, h: 1.0 },
+        { x: -13.42, z: -24.92, r: 1.5, h: 1.0 }, { x: -11.65, z: -25.86, r: 1.5, h: 1.0 },
+        { x: -15.18, z: -23.97, r: 1.5, h: 1.0 },
         /* gym:攀岩墙 / 蹦床 / 篮架 / 储物柜 / 观众席 / 滑翔索立柱×2(世界坐标,与 gym.js 本地布局对应,GYAW=0) */
-        { x: -25, z: -16.7, r: 2.8, h: 2.5 }, { x: -29.2, z: -11, r: 1.8, h: 0.9 },
-        { x: -18.45, z: -10, r: 0.45, h: 3.0 }, { x: -31.5, z: -6.5, r: 1.7, h: 2.0 },
-        { x: -20.3, z: -15.3, r: 2.3, h: 1.2 },
-        { x: -28.4, z: -5.8, r: 0.35, h: 3.4 }, { x: -21.6, z: -5.8, r: 0.35, h: 3.4 },
+        { x: -29.8, z: -15.4, r: 2.8, h: 2.5 }, { x: -34.0, z: -9.5, r: 1.8, h: 0.9 },
+        { x: -23.2, z: -8.5, r: 0.45, h: 3.0 }, { x: -36.35, z: -5.1, r: 1.7, h: 2.0 },
+        { x: -36.15, z: -11.9, r: 1.5, h: 1.2 }, { x: -34.7, z: -2.6, r: 1.2, h: 1.2 },
+        { x: -33.25, z: -4.3, r: 0.35, h: 3.4 }, { x: -26.35, z: -4.3, r: 0.35, h: 3.4 },
         /* 室外设施(与 base.js / rover.js 布局一致;此前室外 0 障碍,
          * EVA 巡逻与室外 FPV 都能穿模 —— 本次一并登记):
          * 补给箱×3 / 路灯×3 / 旗杆 / 邮箱 /
@@ -756,13 +825,13 @@
         { x: 25.2, z: -5.2, r: 1.7, h: 1.1 }, { x: 30.8, z: -10.8, r: 1.7, h: 1.1 },
         { x: 28, z: -12.6, r: 1.6, h: 2.2 }, { x: 24.6, z: -11.4, r: 1.4, h: 2.4 },
         { x: -46, z: -2, r: 5.4, h: 4.2 },    /* 维修车间机库 */
-        { x: -21, z: -27.5, r: 3.2, h: 1.6 },   /* 辐射避难所(低土埂+出入口塔,餐厅西南空地,避开全部新廊线) */
-        { x: -8.5, z: 23.5, r: 2.9, h: 2.8 }, /* 宇航服维护间 */
+        { x: -19.7, z: -27.8, r: 2.6, h: 1.6 },   /* 辐射避难所土埂(避难所贴餐厅穹顶、短颈廊直达;碰撞只算土埂,入口塔留给走廊通行) */
+        { x: -5.6, z: 19.8, r: 2.9, h: 2.8 }, /* 宇航服维护间(主气闸栈桥西侧) */
         /* 星舰体系(starship.js):主着陆场全栈+捕获塔 / 备用场助推器+塔 / ISRU 工厂+罐区 */
-        { x: -38, z: 38, r: 3.6, h: 26 }, { x: -29.5, z: 35, r: 1.7, h: 30 },
+        { x: -52, z: 50, r: 3.6, h: 26 }, { x: -43.5, z: 47, r: 1.7, h: 30 },
         { x: 38, z: -38, r: 3.4, h: 16 }, { x: 30.5, z: -35, r: 1.5, h: 15 },
-        { x: -24, z: 44, r: 2.8, h: 5 }, { x: -27.4, z: 47.9, r: 2.6, h: 4 },
-        { x: -20.4, z: 47.6, r: 2.6, h: 4 }
+        { x: -38, z: 56, r: 2.8, h: 5 }, { x: -41.4, z: 59.9, r: 2.6, h: 4 },
+        { x: -34.4, z: 59.6, r: 2.6, h: 4 }
       ],
       /* 气阀门(动态障碍,utils.hitObstacle 读取):12 扇拱廊门 + 气闸内外门 */
       doors: doorList

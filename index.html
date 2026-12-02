@@ -74,7 +74,7 @@
 <!-- 金星站特写镜头标注(仅导览飞到金星站时显示;js/main.js 的 goTo 切换) -->
 <div id="closeupBadge" aria-hidden="true">🔭 特写镜头 · 非地面视角比例</div>
 
-<!-- 太空视角飞行高度读数(上升至轨道空间站 / 下降返回途中显示;js/main.js 驱动) -->
+<!-- 太空视角飞行高度读数(上升至火星轨道 / 下降返回途中显示;js/main.js 驱动) -->
 <div id="spaceAlt" aria-hidden="true"></div>
 
 <!-- 场景内提示 + 悬浮提示 -->
@@ -96,7 +96,7 @@
   <button type="button" data-view="fpv" aria-pressed="false" aria-label="漫游视角" title="漫游"><span class="vb-ic" aria-hidden="true">🚶</span> <span class="vb-tx">漫游</span> <kbd>2</kbd></button>
   <button type="button" data-view="entity" aria-pressed="false" aria-label="实体视角" title="实体视角"><span class="vb-ic" aria-hidden="true">👤</span> <span class="vb-tx">实体视角</span> <kbd>3</kbd></button>
   <button type="button" data-view="top" aria-pressed="false" aria-label="鸟瞰视角" title="鸟瞰"><span class="vb-ic" aria-hidden="true">🦅</span> <span class="vb-tx">鸟瞰</span> <kbd>4</kbd></button>
-  <button type="button" data-view="space" aria-pressed="false" aria-label="太空俯瞰视角" title="太空俯瞰:从地面逐渐上升,飞抵火星轨道空间站"><span class="vb-ic" aria-hidden="true">🪐</span> <span class="vb-tx">太空俯瞰</span> <kbd>5</kbd></button>
+  <button type="button" data-view="space" aria-pressed="false" aria-label="太空俯瞰视角" title="太空俯瞰:从地面逐渐上升,飞抵火星轨道看整颗火星"><span class="vb-ic" aria-hidden="true">🪐</span> <span class="vb-tx">太空俯瞰</span> <kbd>5</kbd></button>
 </nav>
 
 <!-- 实体第一视角:头顶横幅(当前附身的实体名)+ 操作提示(js/main.js 驱动) -->
@@ -224,7 +224,7 @@
       <li data-goto="cargoship"><i>🚀</i><div><h4>金星货船</h4><p>星舰货运版 · 火星↔金星转移轨道往返</p></div><span>GO ›</span></li>
     </ul>
     <p class="dim" style="margin-top:14px">🚪 穹顶之间的拱廊门都是感应气阀门:居民、机器人和火星狗靠近会自动开合。南侧主气闸是双门互锁——外门关严了内门才开,只有穿宇航服的人和机器人能出舱;火星狗只在穹顶里活动,气闸外门不会为它打开。</p>
-    <p class="dim" style="margin-top:14px">💡 想亲身逛逛?左上角「视角」栏可切换五种视角:环绕 / 第一人称漫游 / 实体第一视角 / 鸟瞰 / 太空俯瞰(快捷键 <b>1–5</b>,漫游也可按 <b>V</b>;太空俯瞰会让镜头从地面缓缓上升、飞抵火星轨道空间站(全程约 15 秒,途中能看见基地在下方缩小、火星弧面逐渐展开),到达后可绕站环绕、缩放 20–1500 米,按 1 / 5 / Esc 再平滑下降返回地面)。点选任意居民或机器人,在弹出菜单里选「进入第一视角」,就能借它的眼睛看基地,还能用 WASD / 方向键替它走两步——松开按键,它会自己回去巡逻。手机上用左下虚拟摇杆走路、单指拖动转头、双指缩放、双击任意物品聚焦特写。</p>
+    <p class="dim" style="margin-top:14px">💡 想亲身逛逛?左上角「视角」栏可切换五种视角:环绕 / 第一人称漫游 / 实体第一视角 / 鸟瞰 / 太空俯瞰(快捷键 <b>1–5</b>,漫游也可按 <b>V</b>;太空俯瞰会让镜头从地面缓缓上升、飞抵火星轨道(全程约 15 秒,途中能看见基地在下方缩小),到达后整颗火星尽收眼底(和开场星舰入轨时同一个构图),轨道空间站只是盘面旁的一个小亮点,到达后可绕星球环绕、缩放 4500–14000 米,按 1 / 5 / Esc 再平滑下降返回地面)。点选任意居民或机器人,在弹出菜单里选「进入第一视角」,就能借它的眼睛看基地,还能用 WASD / 方向键替它走两步——松开按键,它会自己回去巡逻。手机上用左下虚拟摇杆走路、单指拖动转头、双指缩放、双击任意物品聚焦特写。</p>
   </article>
 
   <!-- ============ 图书室(点击 书架上的书带)============ -->

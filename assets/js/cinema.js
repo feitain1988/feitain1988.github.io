@@ -84,8 +84,8 @@
     /* ================= 放映亭 + 光束(南门内侧上空)================= */
     var beamMat, beam;
     (function buildBeam() {
-      group.add(box(mFrame, 0, F + 4.5, -21.6, 1.5, 1.1, 1.3));
-      group.add(box(MARS.matBasic(null, { color: 0xffe9c0 }), 0, F + 4.5, -20.9, 0.9, 0.6, 0.1, false));
+      group.add(box(mFrame, 0, F + 4.5, -30.6, 1.5, 1.1, 1.3));
+      group.add(box(MARS.matBasic(null, { color: 0xffe9c0 }), 0, F + 4.5, -29.9, 0.9, 0.6, 0.1, false));
       beamMat = new THREE.MeshBasicMaterial({
         color: 0xfff2d0, transparent: true, opacity: 0.10,
         blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
@@ -93,7 +93,7 @@
       var len = 12.0;
       beam = new THREE.Mesh(new THREE.ConeGeometry(2.2, len, 4, 1, true), beamMat);
       beam.rotation.x = Math.PI / 2;
-      beam.position.set(0, F + 4.9, -27.6);
+      beam.position.set(0, F + 4.9, -36.6);
       beam.scale.set(1, 1, 0.6);
       beam.visible = false;
       group.add(beam);
@@ -108,9 +108,9 @@
       var mSeat = MARS.matLambert(null, { color: 0x8f3a46 });
       var mSeatDark = MARS.matLambert(null, { color: 0x703038 });
       var ROWS = [
-        { z: -31.2, h: 0 },    // 前排(离幕近)
-        { z: -29.2, h: 0.3 },
-        { z: -27.2, h: 0.6 }
+        { z: -40.2, h: 0 },    // 前排(离幕近)【修复:影院穹顶南移 (0,-27)→(0,-36) 时座排/放映亭/壁灯/红毯漏改,曾整体留在旧址、后排与壁灯已出穹顶密封罩;现统一 -9 南移】
+        { z: -38.2, h: 0.3 },
+        { z: -36.2, h: 0.6 }
       ];
       ROWS.forEach(function (row) {
         group.add(box(MARS.matLambert(T.metalDark), 0, F, row.z, 9.2, row.h + 0.12, 1.7, false));
@@ -131,7 +131,7 @@
       // 侧壁灯 ×3 对
       [[-5.3, 1], [5.3, -1]].forEach(function (w) {
         for (var k = 0; k < 3; k++) {
-          var scone = box(MARS.matBasic(null, { color: 0x74d0ee }), w[0], F + 1.7 + k * 0.9, -22.5 - k * 2.3, 0.08, 0.45, 0.12, false);
+          var scone = box(MARS.matBasic(null, { color: 0x74d0ee }), w[0], F + 1.7 + k * 0.9, -31.5 - k * 2.3, 0.08, 0.45, 0.12, false);
           group.add(scone);
         }
       });
@@ -141,11 +141,11 @@
     (function buildCarpet() {
       var carpet = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 10.5), MARS.matLambert(null, { color: 0x8f3a46 }));
       carpet.rotation.x = -Math.PI / 2;
-      carpet.position.set(0, F + 0.02, -25.9);
+      carpet.position.set(0, F + 0.02, -34.9);
       carpet.receiveShadow = true;
       group.add(carpet);
-      group.add(box(MARS.matBasic(null, { color: 0x8f3a46 }), 2.6, F, -21.2, 0.1, 1.5, 0.5, false));
-      group.add(box(MARS.matBasic(null, { color: 0xffe9c0 }), 2.47, F + 0.95, -21.2, 0.05, 0.38, 0.36, false));
+      group.add(box(MARS.matBasic(null, { color: 0x8f3a46 }), 2.6, F, -30.2, 0.1, 1.5, 0.5, false));
+      group.add(box(MARS.matBasic(null, { color: 0xffe9c0 }), 2.47, F + 0.95, -30.2, 0.05, 0.38, 0.36, false));
     })();
 
     /* ================= 银幕画面动态绘制 ================= */

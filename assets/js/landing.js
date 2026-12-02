@@ -56,7 +56,7 @@
 
     /* ---------- 主着陆场台座 + 捕获塔 ---------- */
     var PAD = (starship && starship.padPos) ? starship.padPos
-      : { x: -38, z: 38, gy: MARS.terrainHeight(-38, 38), mountTopY: MARS.terrainHeight(-38, 38) + 3.5 };
+      : { x: -52, z: 50, gy: MARS.terrainHeight(-52, 50), mountTopY: MARS.terrainHeight(-52, 50) + 3.5 };
     /* 筷子捕获不用着陆腿:发动机平面直接坐上承力环(原点抬高 0.12 防穿模) */
     var seatPos = new THREE.Vector3(PAD.x, PAD.mountTopY + 0.12, PAD.z);
     /* 捕获悬停点:台座正上方 2.3 m —— 筷子臂在此夹住捕获点 */
