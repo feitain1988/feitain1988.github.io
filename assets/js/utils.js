@@ -1,0 +1,295 @@
+/* ============================================================
+ * 火星小屋 · utils.js
+ * 公共工具：确定性随机 / 值噪声 / 缓动 / 几何辅助
+ * 全站无 ES module，全部挂 window.MARS 命名空间
+ * ============================================================ */
+(function () {
+  'use strict';
+  var MARS = (window.MARS = window.MARS || {});
+
+  /* ---------- 确定性随机 (mulberry32) ---------- */
+  MARS.rng = function (seed) {
+    var a = seed >>> 0;
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      var t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+
+  /* ---------- 数学工具 ---------- */
+  MARS.clamp = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
+  MARS.lerp = function (a, b, t) { return a + (b - a) * t; };
+  /* smoothstep: 边界 0..1 内平滑 */
+  MARS.smoothstep = function (a, b, t) {
+    t = MARS.clamp((t - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+  MARS.easeOutCubic = function (t) { t = MARS.clamp(t, 0, 1); return 1 - Math.pow(1 - t, 3); };
+  MARS.easeInOutQuad = function (t) {
+    t = MARS.clamp(t, 0, 1);
+    return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  };
+  MARS.easeOutExpo = function (t) {
+    t = MARS.clamp(t, 0, 1);
+    return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t);
+  };
+
+  /* ---------- 2D 值噪声 + fbm（用于地形高度）---------- */
+  function hash2(x, y) {
+    var h = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+    return h - Math.floor(h);
+  }
+  function vnoise(x, y) {
+    var xi = Math.floor(x), yi = Math.floor(y);
+    var xf = x - xi, yf = y - yi;
+    var u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+    var a = hash2(xi, yi), b = hash2(xi + 1, yi);
+    var c = hash2(xi, yi + 1), d = hash2(xi + 1, yi + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+  MARS.fbm = function (x, y, octaves) {
+    var v = 0, amp = 0.5, f = 1;
+    for (var i = 0; i < (octaves || 3); i++) {
+      v += amp * vnoise(x * f, y * f);
+      f *= 2; amp *= 0.5;
+    }
+    return v; // 0..~1
+  };
+
+  /* ---------- 地形高度函数（地形 mesh 和贴地摆放共用）----------
+   * 坐标系: y 向上。地形中心 (0,0) 附近被压平作为基地。
+   * 陨石坑: [{x,z,r,d}...] 位置半径深度
+   * 返回某点的地表高度 y。
+   */
+  var CRATERS = [
+    { x: -34, z: 18, r: 14, d: 3.2 },
+    { x: 30, z: -30, r: 11, d: 2.4 },
+    { x: 52, z: 34, r: 17, d: 3.6 },
+    { x: -48, z: -44, r: 9, d: 2.0 },
+    { x: -8, z: 44, r: 10, d: 1.8 }
+  ];
+  /* 整平盘:星舰着陆场/ISRU 工厂选址,地形在此压平到 h(高度为原始地形实测值) */
+  var FLATS = [
+    { x: -38, z: 38, r: 17, h: 2.19 },    // 主着陆场 Starbase(西北)
+    { x: 45, z: 55, r: 15, h: 0.91 },     // 备用着陆场(东北,与主用场同在北侧发射区)
+    { x: -24, z: 44, r: 12, h: 1.40 }     // ISRU 燃料工厂(主着陆场南侧)
+  ];
+  MARS.terrainHeight = function (x, z) {
+    // 基础起伏
+    var h = MARS.fbm(x * 0.021 + 10, z * 0.021 - 4, 4) * 9 - 3.2;
+    h += MARS.fbm(x * 0.09, z * 0.09, 2) * 0.7; // 细碎噪
+    // 边缘抬升（视觉收边，像起伏丘陵）
+    var dist = Math.sqrt(x * x + z * z);
+    if (dist > 92) h += (dist - 92) * 0.16;
+    // 中心压平（穹顶集群 ±35 + 外部设施所在，半径 40 内全平）
+    var flat = MARS.smoothstep(40, 62, dist); // 0 at center → 1 far
+    h *= flat;
+    // 陨石坑
+    for (var i = 0; i < CRATERS.length; i++) {
+      var c = CRATERS[i];
+      var dx = x - c.x, dz = z - c.z;
+      var d = Math.sqrt(dx * dx + dz * dz);
+      if (d < c.r) {
+        var k = 1 - d / c.r;
+        h -= c.d * k * k; // 平滑碗形
+      }
+    }
+    // 整平盘(发射场/工厂地坪,边缘平滑过渡)
+    for (var fi = 0; fi < FLATS.length; fi++) {
+      var f = FLATS[fi];
+      var fdx = x - f.x, fdz = z - f.z;
+      var fd = Math.sqrt(fdx * fdx + fdz * fdz);
+      if (fd < f.r) {
+        var fk = 1 - MARS.smoothstep(f.r * 0.55, f.r, fd);
+        h = h * (1 - fk) + f.h * fk;
+      }
+    }
+    return h;
+  };
+  MARS.craters = CRATERS;
+
+  /* ---------- 体素几何辅助 ---------- */
+  var _box = null, _unitBox = null;
+  MARS.sharedBox = function () {
+    if (!_box) _box = new THREE.BoxGeometry(1, 1, 1);
+    return _box;
+  };
+
+  /**
+   * 创建一个体素块（Box）。y 参数是「底部」离地高度，内部换算为中心。
+   * mat: THREE 材质; x,y,z: 中心 x/z + 底 y; w,h,d: 尺寸
+   */
+  MARS.vox = function (mat, x, y, z, w, h, d, opts) {
+    opts = opts || {};
+    var m = new THREE.Mesh(MARS.sharedBox(), mat);
+    m.scale.set(w, h, d);
+    m.position.set(x, y + h / 2, z);
+    m.castShadow = opts.castShadow !== false;
+    m.receiveShadow = opts.receiveShadow !== false;
+    return m;
+  };
+
+  /* 需要独立 UV 缩放的长条体素（屋顶/路沿），克隆几何避免共享 */
+  MARS.voxUV = function (mat, x, y, z, w, h, d, uvScale, opts) {
+    opts = opts || {};
+    var g = new THREE.BoxGeometry(w, h, d);
+    var uv = g.attributes.uv, i;
+    for (i = 0; i < uv.count; i++) {
+      uv.setXY(i, uv.getX(i) * (w * (uvScale || 0.5)), uv.getY(i) * (h * (uvScale || 0.5)));
+    }
+    var m = new THREE.Mesh(g, mat);
+    m.position.set(x, y + h / 2, z);
+    m.castShadow = opts.castShadow !== false;
+    m.receiveShadow = opts.receiveShadow !== false;
+    return m;
+  };
+
+  /* 材质工厂（带缓存）：贴图 + Lambert / Basic */
+  var _matCache = {};
+  MARS.matLambert = function (tex, opts) {
+    opts = opts || {};
+    var key = 's' + (tex ? tex.uuid : 'c' + (opts.color || '')) + (opts.emissive || '') + (opts.roughness||'') + (opts.metalness||'') +
+      (opts.emissiveIntensity != null ? 'e' + opts.emissiveIntensity : '') +
+      (opts.transparent ? 't' + opts.opacity : '') + (opts.side || '');
+    if (!_matCache[key]) {
+      var p = {};
+      if (tex) p.map = tex;
+      if (opts.color) p.color = opts.color;
+      if (opts.emissive) p.emissive = opts.emissive;
+      if (opts.emissiveIntensity) p.emissiveIntensity = opts.emissiveIntensity;
+      if (opts.transparent) { p.transparent = true; p.opacity = opts.opacity != null ? opts.opacity : 1; }
+      if (opts.side) p.side = opts.side;
+      p.roughness = opts.roughness != null ? opts.roughness : 0.85;
+      p.metalness = opts.metalness != null ? opts.metalness : 0.0;
+      p.envMapIntensity = opts.envMapIntensity != null ? opts.envMapIntensity : 0.5;
+      _matCache[key] = new THREE.MeshStandardMaterial(p);
+    }
+    return _matCache[key];
+  };
+  MARS.matBasic = function (tex, opts) {
+    opts = opts || {};
+    var key = 'B' + (tex ? tex.uuid : 'c' + (opts.color || '')) +
+      (opts.transparent ? 't' + opts.opacity : '') + (opts.side || '');
+    if (!_matCache[key]) {
+      var p = {};
+      if (tex) p.map = tex;
+      if (opts.color) p.color = opts.color;
+      if (opts.transparent) { p.transparent = true; p.opacity = opts.opacity != null ? opts.opacity : 1; }
+      if (opts.side) p.side = opts.side;
+      _matCache[key] = new THREE.MeshBasicMaterial(p);
+    }
+    return _matCache[key];
+  };
+
+
+  /* PBR 材质工厂(写实渲染):Standard 材质 + 缓存,供人物/机器人等主角模型使用 */
+  var _stdCache = {};
+  MARS.matStd = function (tex, opts) {
+    opts = opts || {};
+    var key = 'p' + (tex ? tex.uuid : 'c' + (opts.color || '')) +
+      'r' + (opts.roughness != null ? opts.roughness : '') +
+      'm' + (opts.metalness != null ? opts.metalness : '') +
+      'e' + (opts.envMapIntensity != null ? opts.envMapIntensity : '') +
+      (opts.emissive || '') + (opts.transparent ? 't' + opts.opacity : '') + (opts.side || '');
+    if (!_stdCache[key]) {
+      var p = { roughness: opts.roughness != null ? opts.roughness : 0.7,
+                metalness: opts.metalness != null ? opts.metalness : 0.0,
+                envMapIntensity: opts.envMapIntensity != null ? opts.envMapIntensity : 0.7 };
+      if (tex) p.map = tex;
+      if (opts.color != null) p.color = opts.color;
+      if (opts.emissive) { p.emissive = opts.emissive; p.emissiveIntensity = opts.emissiveIntensity != null ? opts.emissiveIntensity : 1; }
+      if (opts.transparent) { p.transparent = true; p.opacity = opts.opacity != null ? opts.opacity : 1; }
+      if (opts.side) p.side = opts.side;
+      _stdCache[key] = new THREE.MeshStandardMaterial(p);
+    }
+    return _stdCache[key];
+  };
+
+  /* 调色板（火星色系）*/
+  MARS.PAL = {
+    soilA: 0xb4603a, soilB: 0x9a4c2e, soilC: 0xd07a4a,
+    sky1: 0xd98d5c, sky2: 0x8a4b36, sky3: 0x2b1a22,
+    warm: 0xffcf8a, hull: 0xf2efe9, roof: 0xb5533a, roof2: 0x8e3f2c,
+    metal: 0x8d8d92, metalDark: 0x4d4d52,
+    glass: 0x9ed4c8, leaf: 0x4f9e4f, leafDark: 0x3c7a3c,
+    path: 0xc4a58c, rock: 0x6b4433
+  };
+
+  /* ============================================================
+   * 全站共用碰撞与移动求解(修复 NPC/FPV 穿模的系统性问题)
+   * 障碍来源统一一处:MARS.ZONES.obstacles(dome.js 登记,含室内家具
+   * 与室外设施,仅 h ≥ 0.8 的挡路)+ MARS.ZONES.doors(动态气阀门,
+   * 关着时挡路;外层气闸门对宠物 kind='pet' 永远挡路——宠物不出舱)。
+   * opts: { kind:'person'|'robot'|'pet', passDoor: 放行的门对象 }
+   * ============================================================ */
+  MARS.BODY_R = { person: 0.30, robot: 0.32, pet: 0.28 };
+  MARS.hitObstacle = function (x, z, bodyR, opts) {
+    var Z = MARS.ZONES;
+    if (!Z) return null;
+    var i, o, dx, dz, rr;
+    if (Z.obstacles) {
+      for (i = 0; i < Z.obstacles.length; i++) {
+        o = Z.obstacles[i];
+        if (o.h < 0.8) continue;
+        dx = x - o.x; dz = z - o.z; rr = o.r + bodyR;
+        if (dx * dx + dz * dz < rr * rr) return o;
+      }
+    }
+    if (Z.doors) {
+      var kind = (opts && opts.kind) || 'person';
+      for (i = 0; i < Z.doors.length; i++) {
+        var d = Z.doors[i];
+        if (opts && opts.passDoor === d) continue;
+        var blocked = (d.kind === 'outer' && kind === 'pet') ? true : d.open < 0.5;
+        if (!blocked) continue;
+        dx = x - d.x; dz = z - d.z; rr = 1.05 + bodyR;
+        if (dx * dx + dz * dz < rr * rr) return d;
+      }
+    }
+    return null;
+  };
+  /* 尝试把 pos 沿 (dx,dz) 移动:整步不行就分轴滑墙,再不行沿障碍
+   * 切线推出(绕行)。返回 true=位置有变化,false=完全被挡。 */
+  MARS.moveActor = function (pos, dx, dz, bodyR, opts) {
+    if (!dx && !dz) return true;
+    var nx = pos.x + dx, nz = pos.z + dz;
+    if (!MARS.hitObstacle(nx, nz, bodyR, opts)) { pos.x = nx; pos.z = nz; return true; }
+    if (!MARS.hitObstacle(nx, pos.z, bodyR, opts)) { pos.x = nx; return true; }
+    if (!MARS.hitObstacle(pos.x, nz, bodyR, opts)) { pos.z = nz; return true; }
+    var o = MARS.hitObstacle(nx, nz, bodyR, opts);
+    if (o) {
+      var ox = nx - o.x, oz = nz - o.z;
+      var od = Math.hypot(ox, oz) || 0.001;
+      var orad = (o.r != null ? o.r : 1.05) + bodyR + 0.02;
+      var px = o.x + ox / od * orad, pz = o.z + oz / od * orad;
+      if (!MARS.hitObstacle(px, pz, bodyR, opts)) { pos.x = px; pos.z = pz; return true; }
+    }
+    return false;
+  };
+  /* 是否在基地增压区内(任一穹顶圆 / 拱廊 / 气闸通道内)——
+   * EVA 进舱后脚底高度从地形切到室内地板用 */
+  MARS.insideBase = function (x, z) {
+    var Z = MARS.ZONES;
+    if (!Z) return false;
+    var i, c, dx, dz;
+    for (i = 0; i < Z.circles.length; i++) {
+      c = Z.circles[i]; dx = x - c.x; dz = z - c.z;
+      if (dx * dx + dz * dz < (c.r + 1.6) * (c.r + 1.6)) return true;
+    }
+    for (i = 0; i < Z.corridors.length; i++) {
+      var s = Z.corridors[i];
+      var vx = s.bx - s.ax, vz = s.bz - s.az, L2 = vx * vx + vz * vz;
+      var t = ((x - s.ax) * vx + (z - s.az) * vz) / L2;
+      t = MARS.clamp(t, 0, 1);
+      var px = s.ax + vx * t, pz = s.az + vz * t;
+      if ((x - px) * (x - px) + (z - pz) * (z - pz) < (s.hw + 0.9) * (s.hw + 0.9)) return true;
+    }
+    return false;
+  };
+
+  /* DOM 帮助 */
+  MARS.$ = function (sel) { return document.querySelector(sel); };
+  MARS.setText = function (el, text) { if (el) el.textContent = text; };
+})();

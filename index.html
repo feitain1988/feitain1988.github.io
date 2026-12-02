@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1a0d09">
+<meta name="color-scheme" content="only light">
+<meta name="darkreader-lock">
+<meta name="description" content="欢迎来到 Mayflower —— 坐落在杰泽罗撞击坑的火星家园。七座透明穹顶集群下的 3D 个人网站,火星时间按毅力号着陆区 18.4°N 77.6°E 真实推算。">
+<title>你的名字 · Mayflower · 火星之家</title>
+
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚀</text></svg>">
+<link rel="stylesheet" href="assets/css/style.css">
+
+<!--
+  ============================================================
+  🚀 火星基地 · MAYFLOWER
+  人类第一个外星定居点 —— 透明穹顶 3D 个人网站
+  灵感来源: terryhu.cn (Homecraft)
+
+  ✏️ 如何把它变成"你的"网站:
+     1. 全局替换「你的名字」(包括 <title>)
+     2. 3D 场景里的书架书目 / 影视库地址 / 地图兴趣点
+        → 全部在 js/config.js 里改(有注释)
+     3. 文字内容(关于我/作品/联系方式)→ 改下面 #pages 区域
+     4. 部署: 整个文件夹丢到任意静态托管即可,无需服务器
+-->
+</head>
+<body>
+
+<!-- file:// 打开提示:本地双击打开时浏览器会拦截模型/解码器等资源的
+     fetch 请求,3D 场景必然残缺;托管链接打开时本横幅不出现 -->
+<div id="fileProtoBanner" role="alert">
+  <b>⚠ 你正在用本地文件方式(file://)打开本页。</b>
+  浏览器会拦截 3D 模型、Draco 解码器等资源的加载,场景可能报错或缺模型。
+  请改用<b>页面卡片的在线链接</b>打开;若要在本机调试,请在本目录起一个本地静态服务器
+  (如 <code>python3 -m http.server 8000</code> 或 <code>npx serve .</code>),
+  再访问 <code>http://localhost:8000</code>。
+  <button class="fp-close" type="button" aria-label="关闭提示"
+    onclick="document.getElementById('fileProtoBanner').classList.remove('show')">✕</button>
+</div>
+<script>
+  if (location.protocol === 'file:') {
+    document.getElementById('fileProtoBanner').classList.add('show');
+  }
+</script>
+
+<!-- 3D 世界容器 -->
+<main id="world" aria-label="火星基地 3D 场景"></main>
+
+<!-- 暗角(纯 CSS 后期:四角轻压暗出电影感,零 GPU 成本,不挡交互) -->
+<div id="vignette" aria-hidden="true"></div>
+
+<!-- 飞船着陆动画(加载动画)的 HUD -->
+<div id="hud" aria-hidden="true">
+  <div class="hud-top">
+    <div class="hud-brand">
+      <span class="hud-mission">任务代号 <b>STARSHIP-02</b> · 星舰筷子捕获回收 MISSION: MECHAZILLA CAPTURE</span>
+    </div>
+    <div class="hud-phase" id="hudPhase"></div>
+  </div>
+  <div class="hud-tel">
+    <div class="hud-tel-item"><span>高度 ALT</span><b id="hudAlt">—</b></div>
+    <div class="hud-tel-item"><span>速度 VEL</span><b id="hudVel">—</b></div>
+    <div class="hud-tel-item"><span>推进剂 CH₄/LOX</span><b id="hudFuel">100%</b></div>
+    <div class="hud-tel-item"><span>机械臂 ARM</span><b id="hudArm">待命</b></div>
+    <div class="hud-tel-item"><span>捕获载荷 LOAD</span><b id="hudLoad">0 <small>t</small></b></div>
+  </div>
+  <div class="hud-boot" id="hudBoot"></div>
+  <div class="hud-status" id="hudStatus" role="status" aria-live="polite"></div>
+  <button id="skipBtn" type="button">跳过着陆 ›</button>
+  <div class="hud-scanline"></div>
+</div>
+
+<!-- 金星站特写镜头标注(仅导览飞到金星站时显示;js/main.js 的 goTo 切换) -->
+<div id="closeupBadge" aria-hidden="true">🔭 特写镜头 · 非地面视角比例</div>
+
+<!-- 太空视角飞行高度读数(上升至轨道空间站 / 下降返回途中显示;js/main.js 驱动) -->
+<div id="spaceAlt" aria-hidden="true"></div>
+
+<!-- 场景内提示 + 悬浮提示 -->
+<div id="tip" class="tip" role="status"></div>
+<div id="tooltip" class="tooltip" aria-hidden="true"></div>
+<!-- 点击居民的随机台词气泡(浮在角色头顶,ui.js 投影驱动) -->
+<div id="speech" class="speech" role="status"><b id="speechWho"></b><span id="speechText"></span></div>
+
+<!-- 左下角导航地图 -->
+<div id="minimap" aria-label="基地导航地图">
+  <div class="minimap-title">导航 · NAV MAP</div>
+  <canvas id="minimapCanvas"></canvas>
+  <div class="minimap-hint">悬停查看名称 · 点击标记传送视角</div>
+</div>
+
+<!-- 视角切换栏(探索模式显示,左上角;js/main.js 驱动,快捷键 1/2/3/4/5) -->
+<nav id="viewBar" aria-label="视角切换">
+  <button type="button" data-view="orbit" class="on" aria-pressed="true">🛰 环绕 <kbd>1</kbd></button>
+  <button type="button" data-view="fpv" aria-pressed="false">👁 漫游 <kbd>2</kbd></button>
+  <button type="button" data-view="entity" aria-pressed="false">🧑‍🚀 实体视角 <kbd>3</kbd></button>
+  <button type="button" data-view="top" aria-pressed="false">🦅 鸟瞰 <kbd>4</kbd></button>
+  <button type="button" data-view="space" aria-pressed="false" title="从地面逐渐上升,飞抵火星轨道空间站">🪐 太空俯瞰 <kbd>5</kbd></button>
+</nav>
+
+<!-- 实体第一视角:头顶横幅(当前附身的实体名)+ 操作提示(js/main.js 驱动) -->
+<div id="possessBar" role="status">
+  <span id="possessName">🎥 第一视角</span>
+  <button id="possessExit" type="button">✕ 退出视角</button>
+</div>
+<div id="possessTip">WASD / 方向键 驾驶 · 拖动画面转头 · 松开按键后它会自己回去巡逻 · Esc 退出(手机:左下摇杆 + 拖动转头)</div>
+
+<!-- 实体操作菜单(点选人/机器人后弹出;js/ui.js 驱动) -->
+<div id="entityMenu" role="menu" aria-label="实体操作">
+  <div class="em-title" id="emTitle">实体</div>
+  <button type="button" data-act="possess">👁 进入第一视角</button>
+  <button type="button" data-act="card">📄 查看卡片</button>
+  <button type="button" data-act="close">✕ 关闭</button>
+</div>
+
+<!-- 第一人称漫游 UI -->
+<button id="fpvBtn" type="button" title="快捷键 V">👁 第一人称漫步</button>
+<!-- 环境声开关(WebAudio 程序化火星风声,默认静音;js/sound.js 驱动) -->
+<button id="soundBtn" type="button" aria-pressed="false" title="火星风声 / 舱内底噪">🔇 环境声:关</button>
+<!-- 小地图图层开关(常驻可见,与 fpvBtn 同系;js/main.js 驱动,图层画在左下小地图上) -->
+<button id="btnGridLayer" class="layerBtn" type="button" aria-pressed="false" title="在小地图上显示地下电网走向与配电节点">⚡ 电网</button>
+<button id="btnPipeLayer" class="layerBtn" type="button" aria-pressed="false" title="在小地图上显示水/气管网走向">💧 管网</button>
+<!-- 重播着陆:以 ?skip=0 重新加载,从头播放星舰着陆开场(js/main.js 驱动) -->
+<button id="replayBtn" class="layerBtn" type="button" title="从头重播星舰着陆开场动画">🚀 重播着陆</button>
+<div id="crosshair" aria-hidden="true"></div>
+<div id="fpvTip">WASD 移动 · Shift 疾跑 · 移动鼠标转头 · ESC / V 退出(手机:左下摇杆走路 · 拖动画面转头)</div>
+<!-- 手机 FPV 虚拟摇杆(仅第一人称 + 触屏时显示;js/main.js 驱动) -->
+<div id="joystick" aria-hidden="true"><div id="joyKnob"></div></div>
+
+<!-- 火星时间(右上角,着陆后出现;由 js/martiantime.js 驱动) -->
+<div id="marsClock" role="status" aria-label="火星时间与太阳状态">
+  <div class="mclk-head"><span class="mclk-dot"></span>MARS TIME · 火星时间</div>
+  <div class="mclk-time"><b id="mcTime">--:--:--</b><i>LTST 基地当地</i></div>
+  <div class="mclk-row"><span id="mcSol">SOL -----</span><span id="mcMtc">MTC --:--</span></div>
+  <div class="mclk-sun" id="mcSun">—</div>
+  <div class="mclk-comm" id="mcComm">📡 链路建立中…</div>
+  <div class="mclk-alert" id="mcAlert" role="status"></div>
+  <div class="mclk-foot"><span id="mcLs">Ls --°</span><button id="mcSpeed" type="button" title="切换时间流速">⏱ ×1 实时</button></div>
+</div>
+
+<!-- 页面内容卡片(点击 3D 物体打开;无 JS 时作为纯页面显示) -->
+<section id="pages" aria-label="页面内容">
+
+  <h1 class="plain-title">你的名字的火星基地 🚀</h1>
+  <p class="plain-sub">星舰已被 Mechazilla 捕获塔的筷子臂在半空夹住回收、缓缓下放到杰泽罗撞击坑主着陆场的台座上,欢迎来到 Mayflower,人类在火星上的家园。</p>
+
+  <!-- ============ 关于我(点击 中央全息台)============ -->
+  <article class="page" id="page-about" data-station="about">
+    <header><span class="page-icon">🏛️</span><h2>关于我</h2><p class="page-en">ABOUT</p></header>
+    <div class="about">
+      <!-- ✏️ 头像:换成你自己的照片,例如 <img src="assets/me.jpg" alt="我的照片"> -->
+      <div class="avatar" aria-hidden="true">
+        <svg viewBox="0 0 120 120" width="132" height="132" role="img" aria-label="站长宇航员肖像">
+          <defs>
+            <linearGradient id="avVisor" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#ffd98a"/><stop offset=".55" stop-color="#d88f2a"/><stop offset="1" stop-color="#9a5a14"/>
+            </linearGradient>
+            <linearGradient id="avSuit" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#f4f2ec"/><stop offset="1" stop-color="#cfccc2"/>
+            </linearGradient>
+          </defs>
+          <rect width="120" height="120" fill="#1a0d0a"/>
+          <circle cx="60" cy="52" r="34" fill="url(#avSuit)"/>
+          <path d="M32 52a28 24 0 0 1 56 0z" fill="url(#avVisor)"/>
+          <ellipse cx="49" cy="42" rx="9" ry="5" fill="#fff" opacity=".45"/>
+          <path d="M18 120c4-22 20-32 42-32s38 10 42 32z" fill="url(#avSuit)"/>
+          <rect x="52" y="94" width="16" height="10" rx="2" fill="#d94b3a"/>
+          <circle cx="60" cy="99" r="2.4" fill="#9fe8ff"/>
+        </svg>
+      </div>
+      <div class="about-text">
+        <!-- ✏️ 改成你的自我介绍 -->
+        <p>你好,我是<strong>你的名字</strong>,MAYFLOWER 的首任站长 🧑‍🚀。</p>
+        <p>白天维护穹顶、太阳能阵列和制氧站,晚上在图书室读书、在影院看老电影。偶尔开着 Cybertruck 去隔壁陨石坑串门,顺便给温室的土豆除除草。</p>
+        <p>穹顶增压正常,氧气充足,气闸门永远为访客敞开。</p>
+        <div class="about-foot">
+          <button class="mc-button" data-open="contact">关注我</button>
+          <button class="mc-button" data-open="mailbox">给我留言</button>
+          <button class="mc-button" data-open="guide">基地导览</button>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <!-- ============ 基地导览(点击 气闸大门)============ -->
+  <article class="page" id="page-guide" data-station="guide">
+    <header><span class="page-icon">🚪</span><h2>基地导览</h2><p class="page-en">BASE TOUR</p></header>
+    <p class="page-desc">MAYFLOWER —— 一枢纽七功能穹顶,透明拱廊相连,坐落在毅力号着陆的杰泽罗撞击坑。全基地按功能分区:生活区(居住/餐厅/运动馆/图书馆/影院)、工作区(实验室/维修车间/温室)、后勤保障区(南带:能源区/水系统/生命支持/燃料工厂)、对外区(着陆场/通信站/水冰开采场);枢纽穹顶是中央换乘节点,各功能穹顶都有放射直达廊(西侧居住/餐厅/运动馆再规划后间距拉开、各自直达枢纽),温室—实验室另有工作区直连廊。点击任意区域即刻飞过去 ✨</p>
+    <ul class="tour">
+      <li data-goto="plaza"><i>🏛️</i><div><h4>中央枢纽</h4><p>全息台 · 地球树 · 信息屏</p></div><span>GO ›</span></li>
+      <li data-goto="living"><i>🛋️</i><div><h4>居住穹顶</h4><p>沙发 · MARS TV · 火星狗 · 机器人</p></div><span>GO ›</span></li>
+      <li data-goto="bed"><i>🛏️</i><div><h4>床铺角</h4><p>床 · 海报 · 火星夜景</p></div><span>GO ›</span></li>
+      <li data-goto="works"><i>💻</i><div><h4>工作台</h4><p>双显示器 · 看我的作品</p></div><span>GO ›</span></li>
+      <li data-goto="library"><i>📚</i><div><h4>图书穹顶</h4><p>五排书架 · 点击书带选书</p></div><span>GO ›</span></li>
+      <li data-goto="cinema"><i>🎬</i><div><h4>影院穹顶</h4><p>大银幕 · 接入飞牛影视</p></div><span>GO ›</span></li>
+      <li data-goto="greenhouse"><i>🌱</i><div><h4>温室穹顶</h4><p>土豆田 · 番茄架 · 橘子树</p></div><span>GO ›</span></li>
+      <li data-goto="dining"><i>🍽️</i><div><h4>餐厅穹顶</h4><p>火星食堂 · 厨师机器人 · 送餐机器人</p></div><span>GO ›</span></li>
+      <li data-goto="gym"><i>🏋️</i><div><h4>低重力运动馆</h4><p>攀岩墙 · 蹦床 · 低重力篮球 · 翼装滑翔索</p></div><span>GO ›</span></li>
+      <li data-goto="lab"><i>🔬</i><div><h4>科研实验室</h4><p>地质/生物样本分析 · 无尘室 · 样本冷藏库</p></div><span>GO ›</span></li>
+      <li data-goto="workshop"><i>🔧</i><div><h4>维修车间 · 制造舱</h4><p>机修工位 · 零件架 · 3D 打印 · 车辆检修</p></div><span>GO ›</span></li>
+      <li data-goto="shelter"><i>☢️</i><div><h4>辐射避难所</h4><p>地下加厚防护 · 太阳风暴全员避难</p></div><span>GO ›</span></li>
+      <li data-goto="suitroom"><i>🧑‍🚀</i><div><h4>宇航服维护间</h4><p>进舱除尘 · 宇航服保养 · 高氯酸盐警示</p></div><span>GO ›</span></li>
+      <li data-goto="oxygen"><i>💨</i><div><h4>制氧站</h4><p>CO₂ 制氧 · 呼吸保障</p></div><span>GO ›</span></li>
+      <li data-goto="energyzone"><i>⚡</i><div><h4>能源区</h4><p>发电 · 储能 · 变电配电 · 集中布局</p></div><span>GO ›</span></li>
+      <li data-goto="storage"><i>🔋</i><div><h4>储能阵列</h4><p>能源区储能区 · 电池墙 · 调峰储能</p></div><span>GO ›</span></li>
+      <li data-goto="substation"><i>🔌</i><div><h4>变电/配电区</h4><p>能源区心脏 · 13 条馈线埋地送往全基地</p></div><span>GO ›</span></li>
+      <li data-goto="reactor"><i>⚛️</i><div><h4>核电源站</h4><p>能源区核电区 · Kilopower ×3 · 防护堤围护</p></div><span>GO ›</span></li>
+      <li data-goto="lifesupport"><i>🫁</i><div><h4>生命支持舱</h4><p>制氧 · CO₂ 回收 · 空气净化 · 应急氧储备</p></div><span>GO ›</span></li>
+      <li data-goto="waterworks"><i>🏭</i><div><h4>融冰净化厂</h4><p>融冰 · 过滤 · 净化 · 运水车</p></div><span>GO ›</span></li>
+      <li data-goto="drill"><i>⛏️</i><div><h4>水冰开采场</h4><p>钻塔取冰 · 冰芯传送 · 冰堆暂存</p></div><span>GO ›</span></li>
+      <li data-goto="watertanks"><i>🛢️</i><div><h4>储水罐区</h4><p>净水储存 · 液位实时可见</p></div><span>GO ›</span></li>
+      <li data-goto="recovery"><i>♻️</i><div><h4>水回收处理厂</h4><p>灰水回收 · 尿液净化 · 回收率 97%+</p></div><span>GO ›</span></li>
+      <li data-goto="rover"><i>🚙</i><div><h4>Cybertruck</h4><p>电动载货皮卡 · 可开门上车 · 货斗装补给</p></div><span>GO ›</span></li>
+      <li data-goto="pad"><i>🛬</i><div><h4>老着陆场</h4><p>早期停机坪 · 历史着陆点</p></div><span>GO ›</span></li>
+      <li data-goto="ingenuity"><i>🚁</i><div><h4>机智号展区</h4><p>机智号直升机 · NASA 官方模型(东侧展区仅剩它)</p></div><span>GO ›</span></li>
+      <li data-goto="pad"><i>🧑‍🚀</i><div><h4>出舱宇航员</h4><p>EVA 外勤 · 着陆场巡逻中</p></div><span>GO ›</span></li>
+      <li data-goto="solar"><i>⚡</i><div><h4>太阳能阵列</h4><p>能源区发电区 · 双轴追日 · 纬度优化朝向</p></div><span>GO ›</span></li>
+      <li data-goto="antenna"><i>📡</i><div><h4>深空通信站</h4><p>抛物面天线对地球固定指向 · 链路状态见时钟面板</p></div><span>GO ›</span></li>
+      <li data-goto="starbase"><i>🏗️</i><div><h4>主着陆场 · 星舰基地</h4><p>发射台座 · Mechazilla 捕获塔 · 钢制导流板</p></div><span>GO ›</span></li>
+      <li data-goto="starship"><i>🚀</i><div><h4>星舰 · 船单独待发</h4><p>台座上只有船 · 助推器立在西侧回收架上</p></div><span>GO ›</span></li>
+      <li data-goto="boosterstand"><i>🚀</i><div><h4>助推器回收架</h4><p>早先回收的一级助推器 · 固定架上待命检修</p></div><span>GO ›</span></li>
+      <li data-goto="pad2"><i>🛬</i><div><h4>备用着陆场</h4><p>同制式简化版 · 整箭(助推器 + 星舰)在台待命</p></div><span>GO ›</span></li>
+      <li data-goto="isru"><i>🏭</i><div><h4>燃料工厂 · ISRU</h4><p>萨巴蒂尔制甲烷 · 电解制氧 · 储罐区</p></div><span>GO ›</span></li>
+      <li data-goto="depot"><i>🛰️</i><div><h4>火星轨道空间站</h4><p>真实轨道 300 km · 3.41 km/s · 周期 113 分钟 · 天上一颗移动亮点,点它看特写</p></div><span>GO ›</span></li>
+      <li data-goto="venus"><i>🪐</i><div><h4>金星轨道空间站</h4><p>「晨星」· 特写镜头 · 货船对接与货物转运</p></div><span>GO ›</span></li>
+      <li data-goto="cargoship"><i>🚀</i><div><h4>金星货船</h4><p>星舰货运版 · 火星↔金星转移轨道往返</p></div><span>GO ›</span></li>
+    </ul>
+    <p class="dim" style="margin-top:14px">🚪 穹顶之间的拱廊门都是感应气阀门:居民、机器人和火星狗靠近会自动开合。南侧主气闸是双门互锁——外门关严了内门才开,只有穿宇航服的人和机器人能出舱;火星狗只在穹顶里活动,气闸外门不会为它打开。</p>
+    <p class="dim" style="margin-top:14px">💡 想亲身逛逛?左上角「视角」栏可切换五种视角:环绕 / 第一人称漫游 / 实体第一视角 / 鸟瞰 / 太空俯瞰(快捷键 <b>1–5</b>,漫游也可按 <b>V</b>;太空俯瞰会让镜头从地面缓缓上升、飞抵火星轨道空间站(全程约 27 秒,途中能看见基地在下方缩小、火星弧面逐渐展开),到达后可绕站环绕、缩放 20–1500 米,按 1 / 5 / Esc 再平滑下降返回地面)。点选任意居民或机器人,在弹出菜单里选「进入第一视角」,就能借它的眼睛看基地,还能用 WASD / 方向键替它走两步——松开按键,它会自己回去巡逻。手机上用左下虚拟摇杆走路、单指拖动转头、双指缩放、双击任意物品聚焦特写。</p>
+  </article>
+
+  <!-- ============ 图书室(点击 书架上的书带)============ -->
+  <article class="page" id="page-bookshelf" data-station="bookshelf">
+    <header><span class="page-icon">📚</span><h2>图书室</h2><p class="page-en">LIBRARY</p></header>
+    <p class="page-desc" id="bookShelfName">…</p>
+    <ul class="book-list" id="bookList"></ul>
+    <p class="dim" id="bookHint"></p>
+  </article>
+
+  <!-- ============ 影院放映室(点击 银幕/座椅)============ -->
+  <article class="page" id="page-cinema" data-station="cinema">
+    <header><span class="page-icon">🎬</span><h2>影院放映室</h2><p class="page-en">CINEMA</p></header>
+    <p class="page-desc">穹顶北侧的私人影院。接入你的飞牛影视库,把地球的剧搬到火星上放 🍿</p>
+    <div class="cinema-config">
+      <div class="cinema-actions">
+        <button class="mc-button" type="button" data-fnos-play>▶ 开始放映</button>
+        <button class="mc-button" type="button" data-fnos-open>↗ 新窗口打开影视库</button>
+        <button class="mc-button" type="button" data-fnos-setup>⚙ 配置地址</button>
+      </div>
+      <div class="cinema-config-body">
+        <label for="fnosUrl">飞牛影视 Web 端地址</label>
+        <input id="fnosUrl" type="text" placeholder="http://192.168.1.10:5666(示例,填你自己的)" spellcheck="false">
+        <button class="mc-button" type="button" data-fnos-save>保存地址</button>
+        <p class="cinema-status" role="status"></p>
+        <p class="dim">说明:飞牛影视的地址是"协议://IP:端口",与你手机 App 登录用的一致。
+        内网服务多不允许被网页嵌入,若放映黑屏,请用「新窗口打开」直达。地址只存在你自己的浏览器里。</p>
+      </div>
+    </div>
+  </article>
+
+  <!-- ============ 温室种植区(点击 温室穹顶内设施)============ -->
+  <article class="page" id="page-greenhouse" data-station="greenhouse">
+    <header><span class="page-icon">🌱</span><h2>温室穹顶 · 种植区</h2><p class="page-en">GREENHOUSE</p></header>
+    <p class="page-desc">五号穹顶,基地的粮仓。雾培土豆田 + 品种生长灯,自给自足第一步 🥔</p>
+    <p>四条栽培床种着土豆,后区还有番茄攀援架和一棵橘子树。品种生长灯 22 小时循环,雾培管定期喷营养雾 —— 火星土豆,据说和地球的一个味。</p>
+    <p>站长正式宣布:第一茬土豆已经端上餐桌,顺便给火星狗留了两个(它闻到土豆会摇尾巴)。</p>
+    <p class="dim">💡 顺路可以看看正南边的制氧站,六座穹顶里的每一口氧气都从那里来。</p>
+  </article>
+
+  <!-- ============ 餐厅穹顶(点击 餐厅内设施)============ -->
+  <article class="page" id="page-dining" data-station="dining">
+    <header><span class="page-icon">🍽️</span><h2>餐厅穹顶 · 火星食堂</h2><p class="page-en">DINING</p></header>
+    <p class="page-desc">六号穹顶,基地的饭堂。温室的土豆和番茄从这里变成晚饭,全基地的烟火气都在这儿 🍲</p>
+    <p>四张圆桌配齐餐椅、餐盘和餐具,吊灯暖光下吃饭才有家的样子。后厨由厨师机器人阿铁掌勺:灶台前翻炒颠勺,每隔一阵转身把菜端上出餐台;送餐机器人小跑再端着餐罩,逐桌把饭送到座位边——保温灯下 8.7 秒,汤一滴不洒。</p>
+    <p>今日菜单就写在门口牌子上:土豆炖番茄、雾培生菜沙拉、橘皮土豆浓汤。食材全部来自温室穹顶,穿过枢纽送过来,运输距离约 33 米,新鲜度按火星标准拉满。</p>
+    <p class="dim">💡 点一下阿铁或小跑,它们会跟你聊聊今天的菜。气阀门规矩照旧:人和机器人、宠物都能进餐厅,但只有人和机器人能出气闸去地表。</p>
+  </article>
+
+  <!-- ============ 低重力运动馆(点击 馆内设施/运动员)============ -->
+  <article class="page" id="page-gym" data-station="gym">
+    <header><span class="page-icon">🏋️</span><h2>低重力运动馆</h2><p class="page-en">LOW-G GYM</p></header>
+    <p class="page-desc">七号穹顶,一条径向拱廊直达枢纽,不用再绕道居住穹顶。火星重力只有地球的 0.38 倍——在这里,运动的规则全变了 🏀</p>
+    <p>南墙是一整面攀岩墙:46 个彩色岩点、顶部安全绳、墙下厚缓冲垫,线路按难度分了颜色,贴墙找线是这里最安静的练法。西区是蹦床弹跳区:围网护着,在这里一跳两米高,落下来却慢得像羽毛——低重力的滞空时间,是地球的三倍体感。</p>
+    <p>东侧是低重力篮球场:篮筐特意升到 3.4 米,不然人人都能灌篮;球就搁在场边,慢起跳、高弧线,是 0.38G 篮球的标准画风,计分牌还亮着。北侧高处是翼装滑翔索:吊架小车和吊带挂在索道一端,系上就能滑,7 米一趟。</p>
+    <p>西墙还有储物柜、哑铃架和动感单车,西南角是休息区:长椅、饮水站和一盆绿植。出舱活动前先来这里热身,是站长定的规矩——0.38G 里练出的协调性,穿上宇航服正好用得上。</p>
+    <p class="dim">💡 馆内器械开放自取:攀岩墙、蹦床、球场、滑翔索都在原位待命。气阀门规矩照旧:人和机器人、宠物都能进馆,但只有人和机器人能出气闸去地表。</p>
+  </article>
+
+  <article class="page" id="page-chef" data-station="chef">
+    <header><span class="page-icon">👨‍🍳</span><h2>厨师机器人 · 阿铁</h2><p class="page-en">CHEF BOT</p></header>
+    <p class="page-desc">火星食堂厨师长,出厂编号 MARS-CHEF-01,大家都叫它阿铁 👨‍🍳</p>
+    <p>它驻守后厨灶台:右手锅铲画圈翻炒,左手平底锅偶尔颠一下,火候控制精确到 0.1°C。每隔一阵,它会转身面向出餐台,双臂前伸——那是新菜出锅,喊小跑来取餐的信号。</p>
+    <p>招牌菜是土豆炖番茄,汤里那点橘子皮是它的秘密配方,问它也不会说——最多回你一句「别外传」。</p>
+    <p class="dim">配置:双臂 12 自由度 · 热成像味觉阵列 · 厨师帽(仪式感拉满)</p>
+  </article>
+
+  <article class="page" id="page-server" data-station="server">
+    <header><span class="page-icon">🍽️</span><h2>送餐机器人 · 小跑</h2><p class="page-en">WAITER BOT</p></header>
+    <p class="page-desc">火星食堂的送餐员,出厂编号 MARS-WAIT-02,名字就叫小跑 🛎️</p>
+    <p>它的工作循环很简单:在出餐台装好餐(餐罩盖上),端着托盘逐桌送到座位边,送达后餐罩收起,再滑回出餐台等下一份。四张餐桌轮着送,路线在餐桌之间穿行,靠全站共用的碰撞系统避让桌椅,从不撞翻任何东西。</p>
+    <p>它最得意的数据:出餐口到最远餐桌平均 8.7 秒,汤一滴没洒过——阿铁作证。</p>
+    <p class="dim">配置:静音轮毂底盘 · 托盘陀螺稳盘 · 餐罩保温 72°C 恒温</p>
+  </article>
+
+  <!-- ============ 制氧站(点击 制氧设施)============ -->
+  <article class="page" id="page-oxygen" data-station="oxygen">
+    <header><span class="page-icon">💨</span><h2>制氧站</h2><p class="page-en">O₂ PLANT</p></header>
+    <p class="page-desc">二氧化碳进,氧气出 —— 基地的肺,24 小时不打烊</p>
+    <p>固体氧化物电解装置(MOXIE 放大版)把火星大气里的 CO₂ 拆开:碳留作 3D 打印耗材,氧气压进双储氧罐。它和南带生命支持舱的制氧/电解单元互为备份:生保舱主管日常供氧与 CO₂ 回收(萨巴蒂尔联动燃料工厂),本站负责峰值补给与应急储备。</p>
+    <p>每小时产氧 2.4 kg —— 够 6 个人大口呼吸,或者够火星狗绕着穹顶狂奔一下午。</p>
+    <p class="dim">状态:RUNNING · 纯度 99.6% · 储氧罐双罐满压</p>
+  </article>
+
+  <!-- ============ 储能阵列(点击 电池机柜)============ -->
+  <article class="page" id="page-storage" data-station="storage">
+    <header><span class="page-icon">🔋</span><h2>储能阵列</h2><p class="page-en">POWER STORAGE</p></header>
+    <p class="page-desc">基地的"充电宝":核电稳供、太阳能加餐,调峰全靠它</p>
+    <p>位于能源区储能区(三柜电池 + 逆变器),与发电区、变电/配电区同区集中布局,检修与扩容都走能源区内部通道。核电源站 30 kW 稳定输出打底,白天太阳能阵列把多余电量充进来,夜间和沙尘暴期间再供给穹顶照明、影院放映和温室生长灯。</p>
+    <p>今日 SOC 92% —— 足够基地夜间满负荷运行 18 小时,再通宵放一晚《火星救援》也没问题。</p>
+    <p class="dim">⚠ 沙尘暴预案:沙暴期间太阳能归零,核电自动转为主母线,影院放映照常。</p>
+  </article>
+
+  <!-- ============ 核电源站(点击 反应堆)============ -->
+  <article class="page" id="page-reactor" data-station="reactor">
+    <header><span class="page-icon">⚛️</span><h2>核电源站</h2><p class="page-en">KILOPOWER ARRAY</p></header>
+    <p class="page-desc">三台 Kilopower 反应堆,基地真正的心脏——不靠天气,24.6 小时不停跳</p>
+    <p>KRUSTY 构型:热管堆芯把裂变热抽到 4 台 Stirling 转换器发电,顶部蘑菇伞散热器把废热辐射给火星天空;堆芯外围是 12 袋月壤中子屏蔽环,基座外缘立着电离辐射警示牌。</p>
+    <p>3 × 10 kW = 30 kW 连续输出(≈720 kWh/天)。制氧站、生保水循环、温室生长灯、影院与照明全部由它覆盖;太阳能阵列只在白天作补充。</p>
+    <p>选址(能源区重规划):整座核电区迁入基地南带下风区,与最近的居住穹顶(餐厅)直线距离约 37 m、边缘净距约 28 m;外围筑一圈 1.1 m 高的风化层防护堤(兼挡辐射散射与沙尘),堤外设警示桩环与辐射警示区,只留北侧一个检修口——非授权人员不得入内。</p>
+    <p class="dim">状态:3/3 CRITICAL · 堆芯 800 °C · Stirling 转换效率 23.5% · 散热器 410 K</p>
+  </article>
+
+  <!-- ============ 能源区(点击 能源区主牌/预留区)============ -->
+  <article class="page" id="page-energyzone" data-station="energyzone">
+    <header><span class="page-icon">⚡</span><h2>能源区</h2><p class="page-en">ENERGY ZONE</p></header>
+    <p class="page-desc">发电、储能、变电,全部搬进同一片围出来的南带——能源不再散落在基地各个角落</p>
+    <p>选址逻辑:基地南带是生活区的下风侧,远离居住穹顶又不挡着陆场航线。区内按功能分区——西侧发电区(太阳能阵列 + 核电区)、东北储能区、东南变电/配电区,东侧留一整块整平的扩建预留地;十字检修通道贯通全区,通道灯柱夜间勾出区界。</p>
+    <p>核电区与最近的居住穹顶保持约 37 m 距离并设防护堤与警示区;太阳能阵列按杰泽罗纬度 18.4°N 优化:东西向基线展开、倾角基准取纬度角朝赤道向采光,双轴跟踪再实时对日。</p>
+    <p class="dim">分区:发电区 / 储能区 / 变电配电区 / 检修通道 / 扩建预留区 · 区内禁入规则:核电警示区仅授权检修可入</p>
+  </article>
+
+  <!-- ============ 太阳能阵列(点击 电池板)============ -->
+  <article class="page" id="page-solar" data-station="solar">
+    <header><span class="page-icon">⚡</span><h2>太阳能阵列</h2><p class="page-en">SOLAR ARRAY</p></header>
+    <p class="page-desc">能源区发电区的主力白班:六块双轴追日板,跟着杰泽罗的太阳走</p>
+    <p>阵列基线东西向展开,固定倾角基准按杰泽罗纬度 18.4°N 取纬度角、朝赤道向(南向)优化年均采光;每块板再做双轴实时跟踪,日出展开、日落收纳,沙尘暴时自动放平避风并停止出力。</p>
+    <p>峰值约 12 kW,只占基地总用电的补充位:核电打底、储能调峰、太阳能加餐——枢纽穹顶的能源屏能看到它随太阳高度实时变化的出力曲线。</p>
+    <p class="dim">状态:TRACKING · 电缆经阵列配电箱汇入能源区变电站(埋深 1.2 m)</p>
+  </article>
+
+  <!-- ============ 变电/配电区(点击 变压器/开关柜)============ -->
+  <article class="page" id="page-substation" data-station="substation">
+    <header><span class="page-icon">🔌</span><h2>变电/配电区</h2><p class="page-en">SUBSTATION</p></header>
+    <p class="page-desc">能源区的心脏:三路电源在这里汇流,再分成 13 条馈线送往全基地</p>
+    <p>核电并网线、太阳能进线、储能线三路进线经双台主变压器与开关柜列,分成枢纽、居住、温室/制氧、实验室、通信、主发射场、燃料工厂、水系统/生保等 13 条馈线。枢纽穹顶的能源屏每 6 秒轮换到「馈线页」,逐条显示负载与通断;开关柜面的状态灯就是同一份数据的实体版。</p>
+    <p>所有电缆一律埋地敷设:埋深 1.2 m,覆沙并压警示带,地表只留检修井(井盖与地面齐平,琥珀色标记点)与标识桩——在小地图打开「⚡ 电网」图层,可以看到全部馈线走向与配电节点;检修时按图开井,不必全线开挖。</p>
+    <p class="dim">馈线 13 条 · 电缆埋深 1.2 m · 检修井沿线每 ≈9 m 一座 · 备用场线长期待机</p>
+  </article>
+
+  <!-- ============ 生命支持舱(点击 生保舱)============ -->
+  <article class="page" id="page-lifesupport" data-station="lifesupport">
+    <header><span class="page-icon">🫁</span><h2>生命支持舱</h2><p class="page-en">LIFE SUPPORT</p></header>
+    <p class="page-desc">基地的肺与肾:制氧、回收二氧化碳、净化空气、稳住温湿度,一样都不能停</p>
+    <p>舱顶的制氧单元是 MOXIE 的放大版,外加电解水制氧双路线;呼出的 CO₂ 一部分经萨巴蒂尔反应联动燃料工厂变成甲烷燃料,一部分送温室给植物;空气净化滤芯组处理粉尘与微量污染物,温湿度控制把八座穹顶稳在 21–23°C、相对湿度 40–55%。</p>
+    <p>舱后四只应急氧储备罐常年满压:主制氧全停也能撑全员 72 小时。枢纽穹顶的生保屏实时显示 O₂ 浓度、CO₂ 浓度、储水位与回收率——数据就来自这座舱与隔壁的水厂。</p>
+    <p class="dim">状态:RUNNING · O₂ 20.9% · CO₂ 0.04% · 应急氧储备 88% · 与制氧站互为备份</p>
+  </article>
+
+  <!-- ============ 融冰净化厂(点击 水厂设备)============ -->
+  <article class="page" id="page-waterworks" data-station="waterworks">
+    <header><span class="page-icon">🏭</span><h2>融冰净化厂</h2><p class="page-en">ICE MELTING &amp; PURIFICATION</p></header>
+    <p class="page-desc">把冻在地下几十亿年的水,变成能喝、能洗、能制氧的水</p>
+    <p>开采场送来的冰芯先在融冰罐里加热融化,再过三段过滤塔(粗滤除砂、膜滤除盐、紫外 + 矿化调质),最后进净化罐待分配。杰泽罗地下冰含高氯酸盐,净化段专门有一道还原脱氯——这也是为什么宇航服回舱必须先过除尘间:鞋底带回来的尘,毒性就来自它。</p>
+    <p>净化水经埋地管线送往储水罐区与生命支持舱;运水车负责开采场与厂区之间的机动转运。小地图打开「💧 管网」图层,可以看到净水(蓝)、氧气(绿)、回收灰水(灰)三套管线的走向。</p>
+    <p class="dim">管线埋深 1.5 m(防冻胀)· 阀门井沿线布设 · 日处理量 ≈2.4 吨</p>
+  </article>
+
+  <!-- ============ 水冰开采场(点击 钻塔)============ -->
+  <article class="page" id="page-drill" data-station="drill">
+    <header><span class="page-icon">⛏️</span><h2>水冰开采场</h2><p class="page-en">ICE MINING FIELD</p></header>
+    <p class="page-desc">对外区最东头:钻头往下 8 米,就是杰泽罗的地下冰层</p>
+    <p>钻塔把取芯钻杆一节节接下去,冰芯出井后经传送带送进暂存冰堆,再由运水车转运到融冰净化厂。杰泽罗撞击坑的地下冰是当年河流三角洲冻住的遗产——纯度不错,就是埋得深、冻得硬,钻进速度以每天几米计。</p>
+    <p>采上来的水一水三用:喝与生活、温室灌溉、电解制氧与制氢(萨巴蒂尔燃料链的上游)。基地的水账本上,开采量必须大于消耗量,储水罐区的液位窗就是全员的水表。</p>
+    <p class="dim">钻深 ≈8 m 见冰 · 冰芯库存实时显示在回收厂屏上</p>
+  </article>
+
+  <!-- ============ 储水罐区(点击 储水罐)============ -->
+  <article class="page" id="page-watertanks" data-station="watertanks">
+    <header><span class="page-icon">🛢️</span><h2>储水罐区</h2><p class="page-en">WATER TANK FARM</p></header>
+    <p class="page-desc">三立罐一卧罐,存着全基地两周的用水</p>
+    <p>净化厂送来的净水在这里加压储存,再经管线分配给各穹顶与温室。罐身上的蓝色液位窗随储水量升降——枢纽生保屏上的「储水 %」就是这几只罐的平均液位。</p>
+    <p class="dim">总储量 ≈48 吨 · 液位实时联动生保屏</p>
+  </article>
+
+  <!-- ============ 水回收处理厂(点击 回收罐)============ -->
+  <article class="page" id="page-recovery" data-station="recovery">
+    <header><span class="page-icon">♻️</span><h2>水回收处理厂</h2><p class="page-en">WATER RECLAMATION</p></header>
+    <p class="page-desc">在火星,没有一滴水会被真正"用掉"——洗澡水、尿液、冷凝水,全部回收再来</p>
+    <p>各穹顶的灰水经回收管线汇到这里:生活废水过滤消毒后回用冲厕与灌溉,尿液经蒸馏 + 膜净化回到净水线,空气冷凝水直接并网。厂里的显示屏实时滚动回收率与储水位——回收率常年保持在 97% 以上,剩下的损耗主要来自温室植物蒸腾与气闸泄漏。</p>
+    <p class="dim">回收率 ≈97.4% · 数据实时显示于厂内屏与枢纽生保屏</p>
+  </article>
+
+  <!-- ============ 科研实验室(点击 实验台)============ -->
+  <article class="page" id="page-lab" data-station="lab">
+    <header><span class="page-icon">🔬</span><h2>科研实验室</h2><p class="page-en">RESEARCH LAB</p></header>
+    <p class="page-desc">工作区的核心穹顶:毅力号采回来的每一块石头,都要先过这里</p>
+    <p>两张分析台负责地质与生物样本:显微镜、离心机、试剂架一字排开,岩芯管按采样点编号入库;西北角是玻璃无尘室,样本开封与微生物检测都在里面做,进门先过风淋;南壁一整排样本冷藏库,-80°C 深冷柜存生物样本,常温冷藏柜存岩芯。</p>
+    <p>布局上它和温室、图书馆各有一条直连拱廊(样本从温室送检、数据去图书馆归档都不绕路),枢纽的放射支廊直达门口——中央全息台上浮着杰泽罗全部采样点的分布图。</p>
+    <p class="dim">分区:样本分析区 / 无尘室(ISO 7)/ 样本冷藏库 · 供电:实验室线(能源区馈线)</p>
+  </article>
+
+  <!-- ============ 维修车间(点击 车间设备)============ -->
+  <article class="page" id="page-workshop" data-station="workshop">
+    <header><span class="page-icon">🔧</span><h2>维修车间 · 3D 打印制造舱</h2><p class="page-en">WORKSHOP &amp; FABRICATION</p></header>
+    <p class="page-desc">基地的修理厂加小工厂:坏了在这里修,没有的在这里打</p>
+    <p>西侧机修工位带工具墙与待修部件,北壁三层零件架按系统编号存放备件;中央升降台上正检修一台小型探测车。南侧三台框架式 3D 打印机昼夜不停——小到门把手、大到管路接头,打印头往复之间就长出来了;制氧站拆下来的碳副产品,正是打印耗材的原料之一。</p>
+    <p>Cybertruck 与巡检无人机在车间做定期检修与补给,车间经气密连廊直连居住穹顶,值班工程师夜里喊一嗓子就能到。</p>
+    <p class="dim">分区:机修工位 / 零件架 / 3D 打印组 / 升降检修台 / 无人机停机坪</p>
+  </article>
+
+  <!-- ============ 辐射避难所(点击 出入口塔)============ -->
+  <article class="page" id="page-shelter" data-station="shelter">
+    <header><span class="page-icon">☢️</span><h2>辐射避难所</h2><p class="page-en">RADIATION SHELTER</p></header>
+    <p class="page-desc">地上只露出一个出入口塔——真正的避难所在地下,3 米厚的风化层盖在头顶</p>
+    <p>火星没有磁场和厚大气,太阳风暴(质子事件)来时,地面辐射剂量几小时内就能冲到危险区。预警一响,全员沿踏石路撤到这里,顺楼梯下到地下层:覆土 3 m + 内衬水墙双重屏蔽,独立生命支持、应急食品与药品、备用电源一应俱全,可封闭生活 7 天。</p>
+    <p>塔顶的辐射监测仪 24 小时盯着剂量率,塔旁橙色箱子里是备用个人剂量计与碘化钾。平时它安安静静,像一座小土丘——但这是全基地最不能省的一间房。</p>
+    <p class="dim">屏蔽:覆土 3 m + 水墙 · 容量:全员 · 独立生保 7 天 · 监测:剂量率实时在线</p>
+  </article>
+
+  <!-- ============ 宇航服维护间(点击 除尘门框/宇航服架)============ -->
+  <article class="page" id="page-suitroom" data-station="suitroom">
+    <header><span class="page-icon">🧑‍🚀</span><h2>宇航服维护间 · 除尘气闸</h2><p class="page-en">SUIT MAINTENANCE &amp; DUST LOCK</p></header>
+    <p class="page-desc">紧挨主气闸出口:出舱回来的人,先在这里把火星"脱"在门外</p>
+    <p>火星尘含高氯酸盐,毒性强、颗粒细,绝不能带进居住区。回舱流程是硬规矩:先在除尘间过气幕门(高速气流吹落浮尘)+ 负压抽尘格栅,再脱服挂上保养架——门口的黄黑警示牌写的就是这条规矩。</p>
+    <p>架上两套备用服常年待命,保养台负责密封圈检查、滤芯更换与电池维护;每套服的出舱次数与维修记录都挂在架边的牌子上。</p>
+    <p class="dim">⚠ 高氯酸盐粉尘:有毒 · 禁止带尘入舱 · 除尘流程:气幕 → 抽尘 → 脱服 → 保养登记</p>
+  </article>
+
+  <!-- ============ 作品(点击 二层工作台)============ -->
+  <article class="page" id="page-works" data-station="works">
+    <header><span class="page-icon">💻</span><h2>工作台 &amp; 作品</h2><p class="page-en">WORKS</p></header>
+    <p class="page-desc">二层夹层的小小工作站,火星上能跑起来的项目都在这 ✨</p>
+    <ul class="works">
+      <!-- ✏️ 项目图标/名称/描述/链接改这里,可增删 -->
+      <li>
+        <div class="work-icon" aria-hidden="true">🛰️</div>
+        <div class="work-body">
+          <h3>第一个项目</h3>
+          <p>一句话介绍这个项目做了什么、解决了什么问题。</p>
+          <a class="mc-button" href="#" target="_blank" rel="noopener">去看看</a>
+        </div>
+      </li>
+      <li>
+        <div class="work-icon" aria-hidden="true">🥔</div>
+        <div class="work-body">
+          <h3>第二个项目</h3>
+          <p>一句话介绍这个项目做了什么、解决了什么问题。</p>
+          <a class="mc-button" href="#" target="_blank" rel="noopener">去看看</a>
+        </div>
+      </li>
+      <li>
+        <div class="work-icon" aria-hidden="true">🚙</div>
+        <div class="work-body">
+          <h3>第三个项目</h3>
+          <p>一句话介绍这个项目做了什么、解决了什么问题。</p>
+          <a class="mc-button" href="#" target="_blank" rel="noopener">去看看</a>
+        </div>
+      </li>
+    </ul>
+  </article>
+
+  <!-- ============ 关注(点击 深空天线)============ -->
+  <article class="page" id="page-contact" data-station="contact">
+    <header><span class="page-icon">📡</span><h2>关注我</h2><p class="page-en">FOLLOW</p></header>
+    <p class="page-desc">天线对准地球方向,延迟 13 分钟也会回信 ✉️</p>
+    <ul class="contact">
+      <!-- ✏️ 改成你自己的主页链接;不需要的整行删掉 -->
+      <li><span>博客</span><a href="#" target="_blank" rel="noopener">yourblog.com</a></li>
+      <li><span>即刻</span><a href="#" target="_blank" rel="noopener">你的即刻昵称</a></li>
+      <li><span>X / 推特</span><a href="#" target="_blank" rel="noopener">@yourhandle</a></li>
+      <li><span>GitHub</span><a href="#" target="_blank" rel="noopener">github.com/yourname</a></li>
+      <li><span>哔哩哔哩</span><a href="#" target="_blank" rel="noopener">你的空间链接</a></li>
+      <li><span>微信</span><a href="#" target="_blank" rel="noopener">你的微信号</a></li>
+    </ul>
+  </article>
+
+  <!-- ============ 留言(点击 门口邮箱)============ -->
+  <article class="page" id="page-mailbox" data-station="mailbox">
+    <header><span class="page-icon">📮</span><h2>给我留言</h2><p class="page-en">MAILBOX</p></header>
+    <p class="page-desc">往火星寄信,邮票是免费的 📮</p>
+    <!--
+      纯静态站,无后端。表单会打开你本地邮件客户端并自动填好内容。
+      ✏️ 把 hello@example.com 改成你的真实邮箱即可。
+    -->
+    <form class="mailbox" data-mailto="hello@example.com">
+      <input name="subject" maxlength="80" required placeholder="主题" aria-label="主题">
+      <textarea name="message" rows="5" maxlength="1000" required placeholder="想对我说点什么……" aria-label="留言内容"></textarea>
+      <input name="contact" maxlength="120" required placeholder="你的联系方式(邮箱/微信等)" aria-label="你的联系方式">
+      <div class="mailbox-foot"><button class="mc-button" type="submit">发送 🚀</button></div>
+      <p class="mailbox-status" role="status" aria-live="polite"></p>
+    </form>
+  </article>
+
+  <!-- ============ 彩蛋:Cybertruck / 地球 / 火星狗 ============ -->
+  <article class="page" id="page-rover" data-station="rover">
+    <header><span class="page-icon">🚙</span><h2>Cybertruck · 电动载货皮卡</h2><p class="page-en">CYBERTRUCK</p></header>
+    <p class="page-desc">全电动载货皮卡 —— 站长的地表货运主力,能拉货,人也能坐进去开 🚙</p>
+    <p>棱角分明的全不锈钢车身 + 一体贯穿式灯带:冷轧钢板在火星上不怕锈、不怕磕,砂砾刮上去都不留痕。后部 Vault 货斗掀着盖,补给箱、氧气瓶、备件桶和线缆盘码得整整齐齐——温室到餐厅的土豆、着陆场回收的样本箱,都靠它拉。</p>
+    <p>车门是可以打开的:驾驶舱里有两张座椅、后排长椅、线控轭式方向盘和一块中控大屏,导航路线、电量和目的地都显示在上面。驻守车旁的宇航员会自己走过来开门、屈膝坐进驾驶位,通电做一圈巡逻预检(屏幕点亮、灯带增亮),坐一阵再下车关门——你可以站在旁边看他忙活,点他一下,他还会跟你聊聊这车。</p>
+    <p class="dim">纯电四驱 · 续航 1,024 km · Vault 货斗载荷 1.1 吨 · 马斯克说 Cybertruck 本就是为火星设计的,站长只是照办</p>
+  </article>
+
+  <article class="page" id="page-comms" data-station="comms">
+    <header><span class="page-icon">📡</span><h2>深空通信站</h2><p class="page-en">DEEP SPACE COMMS</p></header>
+    <p class="page-desc">基地的卫星通信器:5.4 米抛物面天线,火星与地球之间的嗓子 📡</p>
+    <p>碟形天线装在方位-俯仰双轴转台上,但平时基本不动——它只对着地球:地球在火星天空里挪得极慢,方向漂移超过几度,天线才以伺服慢速小步重新对准一次,大多数时间看着就是静止的。中继轨道器(MRO、MAVEN、天问一号、希望号)的过境由低增益系统接收,大天线不为它们转身;过境信号强度随高度角起伏,只反映在时钟面板上。轮到发射窗口,馈源亮起绿灯——无线电看不见,没有光束可看,那一刻基地的话正以光速飞向地球。</p>
+    <p>没有轨道器过境时,天线就直连地球深空网,信号弱一些但不断线;沙尘暴太强时自动收拢朝天避尘。链路状态实时显示在右上角时钟面板:当前信号强度、下一颗轨道器的过境时间,都在那儿。</p>
+    <p class="dim">口径 5.4 m · X/Ka 双频段 · 发射功率 400 W · 单向时延约 13 分钟(光速的锅,谁也改不了)</p>
+    <div class="about-foot"><button class="mc-button" data-open="contact">关注我</button></div>
+  </article>
+
+  <article class="page" id="page-starbase" data-station="starbase">
+    <header><span class="page-icon">🏗️</span><h2>主着陆场 · 星舰基地</h2><p class="page-en">STARBASE</p></header>
+    <p class="page-desc">按 SpaceX Starbase 规格建的发射/着陆综合体,基地西北 54 米,全基地最热闹的工地 🏗️</p>
+    <p>地面不是混凝土,是就地烧出来的:微波/太阳能把整平过的风化层表层烧结成一层硬壳——像给火星地表烧了层陶瓷,不耗水、不用从地球运建材。外圈一圈防喷溅土堤,星舰点火时尾焰和碎石都得留在堤内。中央是抬高的轨道发射台座(OLM):星舰立在 3 米多高的承力环上,快速断开臂负责加注和脱落。你进站时那艘星舰,就是从轨道上一路翻转反推、对准捕获塔悬停,被一对筷子臂在半空稳稳夹住,再由升降车缓缓下放到这座台座上的——不用着陆腿,这就是 Mechazilla 筷子夹取回收。</p>
+    <p>注意看构图:台座上停的只有船(上面级)——本次从轨道回来的就是它,刚被筷子夹回来;它的一级助推器是更早一次返回时回收的,立在着陆场西边约 20 米的助推器回收架上。船和助推器分开回收、各回各的架,下次发射前再合体。</p>
+    <p>旁边是 Mechazilla 捕获塔:一对"筷子"机械臂装在升降车上,能开合、能升降——助推器返回时不用着陆腿,塔臂在半空中把它稳稳夹住回收。</p>
+    <p>台座中央立着钢制导流锥:尾焰撞上锥面,顺两侧导流板分流进坪外导流槽。地球发射场那套水冷喷淋在这里行不通,也不需要:火星表面气压只及地球的约 0.6%、平均 −63°C,水喷出去会瞬间沸腾、结冰;水还是生命支持和制甲烷燃料的原料,金贵得不能当一次性耗材;而大气稀薄,声学反射问题本身就小得多。钢导流板 + 高台座 + 烧结地面,就是火星版的答案。</p>
+    <p class="dim">烧结地坪直径 26 m · 台座高 3.5 m · 捕获塔高 29 m · 与备用着陆场同在北侧发射区,相距约 85 m</p>
+    <p>选址上,主、备两座发射架都集中在基地北侧,和中央生活区、南侧能源带远远拉开——起降的喷流、碎片和噪声都留在北边,发射/回收危险区不进生活圈,这是本站的选址安全原则。</p>
+  </article>
+
+  <article class="page" id="page-starship" data-station="starship">
+    <header><span class="page-icon">🚀</span><h2>星舰 · Starship</h2><p class="page-en">STARSHIP</p></header>
+    <p class="page-desc">不锈钢星舰(上面级),立在主着陆场台座上待发 🚀</p>
+    <p>上半截是星舰本体:不锈钢筒体 + 黑色防热盾(再入时迎风的那一面),前后翼鳍负责再入姿态控制,尾部 6 台猛禽发动机——3 台海平面版 + 3 台真空版(大喷管),烧的是甲烷/液氧。</p>
+    <p>和它配套的下半截是超重助推器 Super Heavy:33 台猛禽一字排开(中心 3 + 内环 10 + 外环 20),推力怪兽本人。它不带货,只负责把星舰送出大气层,然后自己飞回来等 Mechazilla 的筷子接住——早先回收的那枚现在立在主着陆场西侧的助推器回收架上,本次回来的只有船。</p>
+    <p>推进剂全部来自隔壁 ISRU 燃料工厂:火星的 CO₂ + 水冰 → 甲烷 + 液氧,管线直供台座。回地球的票,就藏在这套循环里。</p>
+    <p class="dim">船高约 13.2 m · 与助推器合体后全栈约 26 m(本站比例)· 推进剂:甲烷/液氧 · 星舰 6 猛禽 / 助推器 33 猛禽 · 不锈钢箭体可完全重复使用</p>
+  </article>
+
+  <article class="page" id="page-pad2" data-station="pad2">
+    <header><span class="page-icon">🛬</span><h2>备用着陆场</h2><p class="page-en">BACKUP PAD</p></header>
+    <p class="page-desc">与主着陆场同制式的简化版,基地东北,与主用场同在北侧发射区,相距约 85 m 🛬</p>
+    <p>烧结风化层硬地面、钢制导流板、防喷溅堤、抬高的发射台座、捕获塔一应俱全,规模略小:一整栈星舰(超重助推器 + 星舰)常驻台上整箭待命——和主着陆场"船归台座、助推器归回收架"的分开回收不同,这边是整箭合体待命。同样不用水冷喷淋——火星表面存不住水,理由见主着陆场卡片。主用场检修、或者两艘星舰同日窗口时,这里就是第二起降点——着陆场这种东西,永远要有 Plan B。</p>
+    <p>它原先在基地东南,正挨着南侧能源带和生活区——起降喷流和碎片离人和电源都太近。后来和主着陆场一起归拢到北侧:两座发射架集中成一个发射/回收危险区,与中央生活区、南侧能源带都拉开距离,起降时北边清场即可,不惊动全站。</p>
+    <p class="dim">地坪直径 21 m · 捕获塔高 29 m · 与主用场互为备份</p>
+  </article>
+
+  <article class="page" id="page-boosterstand" data-station="boosterstand">
+    <header><span class="page-icon">🚀</span><h2>助推器回收架</h2><p class="page-en">BOOSTER RECOVERY STAND</p></header>
+    <p class="page-desc">主着陆场西边约 20 米,一枚一级助推器竖在固定架上待命检修 🚀</p>
+    <p>架上这枚超重助推器,是更早一次发射后自己飞回来、被 Mechazilla 筷子臂在半空夹住回收的。回收后它没有回发射台座——台座留给船:本次从轨道回来的只有星舰(上面级),被筷子夹住后直接下放到主台座上;助推器就立在这座回收架上,抱箍锁死、承力盘托底,检修完等下一次合体发射。备用着陆场那边则是一整栈(助推器 + 星舰)在台上整箭待命,两边是两种不同的待命姿态。</p>
+    <p class="dim">固定架:四柱 + 承力盘 + 抱箍 · 助推器高 13 m(本站比例)· 无塔无臂,不参与着陆</p>
+  </article>
+
+  <article class="page" id="page-isru" data-station="isru">
+    <header><span class="page-icon">🏭</span><h2>燃料工厂 · ISRU</h2><p class="page-en">PROPELLANT PLANT</p></header>
+    <p class="page-desc">SpaceX 火星原位资源方案的心脏:在火星上,就地造回地球的燃料 🏭</p>
+    <p>流程是三步:① 挖来的水冰送进电解橇,拆出氢气和氧气;② 氢气 + 火星大气里的 CO₂ 进萨巴蒂尔反应器(那台卧式大罐),催化出甲烷和水,水再回电解;③ 甲烷和氧气分别液化,存进罐区——西边两罐 CH₄、东边两罐 O₂,铭牌都挂好了。</p>
+    <p>成品推进剂顺着架空管线直供主着陆场的台座。没有这间工厂,星舰就是单程票;有了它,火星才从"远征地"变成"港口"。</p>
+    <p class="dim">萨巴蒂尔反应:CO₂ + 4H₂ → CH₄ + 2H₂O · 散热鳍片那抹暗红是反应余热 · 管线全长约 12 m(本站比例)</p>
+  </article>
+
+  <article class="page" id="page-depot" data-station="depot">
+    <header><span class="page-icon">🛰️</span><h2>火星轨道空间站</h2><p class="page-en">MARS ORBITAL STATION</p></header>
+    <p class="page-desc">低火星轨道 300 km 上的在轨枢纽:住人、做实验、迎送飞船,顺便加满每一艘出远门的船 🛰️</p>
+    <p>先说它在天上的样子:它绕火星一圈只要 113 分钟,轨道速度 3.41 km/s。从基地地面抬头看,它只是一颗缓缓移动的亮点——就像在地球上看国际空间站过境,站体本身远远看不清。你现在看到的精细站体是点它调出来的特写镜头(和金星站「晨星」一个规矩:真身在轨道上是亮点,特写才看得清结构)。场景里的亮点按真实轨道比例运行:火星球半径对应 3389.5 km,300 km 轨道折算成绕球 2068(本站单位)的圆轨道。</p>
+    <p>它由原来的燃料补给站扩建而来。燃料功能原样保留:四只大球罐挂着甲烷和液氧(由地面 ISRU 工厂生产、星舰航班捎带上轨攒出来的),加注臂照常工作——金星货船的规矩不变,先靠泊空间站、推进剂灌满,再点火奔金星。</p>
+    <p>新增的部分让它成为一座真正的空间站:+Z 侧是居住舱,舷窗透着暖光,常驻乘员 6 人轮班值守;−Z 侧是实验舱,带穹顶观察窗和舱外实验托盘,火星样本上行分析、地表遥感都从这里过手;两端各有一座对接口——一端给金星货船靠泊加注,一端给星舰乘员往返天地。两翼太阳能翼阵扩成双联板供电,顶部桅杆上是高增益通信天线,负责和地球深空网与地面基地中继通联。它和金星轨道的「晨星」站一近一远:一个是火星家门口的门户站,一个是远在金星的中转站。</p>
+    <p class="dim">轨道高度 300 km · 轨道速度 3.41 km/s · 周期 113 分钟(场景亮点按此比例绕火星球运行)· 居住舱(乘员 6 人)· 实验舱 · 对接口 ×2(货船/星舰)· 推进剂储罐 ×4 + 加注臂 · 太阳能翼阵 ×2 组 · 高增益通信天线</p>
+  </article>
+
+  <article class="page" id="page-venus" data-station="venus">
+    <header><span class="page-icon">🪐</span><h2>金星轨道空间站 · 晨星</h2><p class="page-en">VENUS STATION</p></header>
+    <p class="page-desc">悬在金星云层之上的轨道站,货船航线的终点站 —— 从基地地面看不见它,你现在看的是特写镜头 🪐</p>
+    <p>先说真实尺度:晨星站在低金星轨道,金星表面上空数百公里;金星离火星约 1.2 亿–3.35 亿公里(随约 334 天的会合周期变化)。金星直径 12,104 公里,在火星上看视角也只有约 0.002°–0.006°,肉眼就是一颗特别亮的星点——所以基地天幕上它只是个小亮点,空间站本身完全不可见,只有导览特写才能凑近看它。</p>
+    <p>特写里:环形居住舱绕中轴缓缓旋转造人工重力,中央对接口朝向火星来向。金星货船抵达后先对接、再开舱门:集装箱从货船货舱滑出,顺着对接口转运进站——火星的土豆、样本和设备,就这样送到金星轨道。站体下方铺满视野的那颗奶油色大球才是金星本体在低轨道上的真实观感:硫酸云盖之下,表面有 460°C。</p>
+    <p class="dim">环舱直径 11 m · 对接口 ×1 · 太阳能翼 ×2 · 与火星货船每航次对接一次 · 本页画面为特写示意,非地面视角比例</p>
+  </article>
+
+  <article class="page" id="page-cargoship" data-station="cargoship">
+    <header><span class="page-icon">🚀</span><h2>金星货船 · 星舰货运版</h2><p class="page-en">VENUS FREIGHTER</p></header>
+    <p class="page-desc">跑火星↔金星航线的货运星舰,没有乘客,只有货舱和油箱 🚀</p>
+    <p>它的航线是固定节目:① 在火星轨道空间站靠泊加注(先加满,再谈远方);② 点火进入火星→金星转移轨道,一路滑行到金星轨道空间站「晨星」;③ 对接、开货舱门、把集装箱转运进站;④ 空箱返回,回火星轨道空间站开始下一轮。</p>
+    <p>你可以在导览里点「金星货船」追着它看完整趟航程——转移轨道上它尾焰拉着淡蓝的光,姿态喷口时不时修正一下航向。</p>
+    <p class="dim">星舰货运版 · 货舱集装箱 ×1(可转运)· 航线:火星轨道空间站 → 转移轨道 → 晨星站 → 返回</p>
+  </article>
+
+
+  <article class="page" id="page-ingenuity" data-station="ingenuity">
+    <header><span class="page-icon">🚁</span><h2>机智号 · 火星直升机</h2><p class="page-en">INGENUITY</p></header>
+    <p class="page-desc">人类在另一个星球上的第一次动力飞行,退役后陈列在东侧展区 🚁</p>
+    <p>2021 年 4 月 19 日,它在杰泽罗上空飞了 39.1 秒。火星空气只有地球约 1% 的密度,它的共轴双旋翼要转到每分钟约 2,400 转才飞得起来。原计划只飞 5 次验证技术,最后它飞了 72 次、当了近三年的侦察兵,2024 年 1 月因旋翼损伤光荣退役——展区里这台是 NASA 官方模型,旋翼完好如初。</p>
+    <p class="dim">模型来源:NASA 3D Resources(公有领域)· 旋翼直径 1.2 m · 机身高 0.49 m · 重量 1.8 kg</p>
+  </article>
+
+
+  <article class="page" id="page-drone" data-station="drone">
+    <header><span class="page-icon">🛸</span><h2>巡检无人机 · 哨兵</h2><p class="page-en">SENTINEL DRONE</p></header>
+    <p class="page-desc">MAYFLOWER 的空中眼睛,杰泽罗上空全天候巡飞 🛸</p>
+    <p>四旋翼巡检机,沿着陆场 → 太阳能阵列 → 核电源站 → 制氧站 → 深空天线的外环航线巡飞,下视扫描光束实时回传设施状态。火星空气只有地球 1% 的密度,旋翼转速是地球上的数倍。</p>
+    <p>沙尘暴来临时会自动返航,停靠在中央枢纽顶部等天气放晴——和所有机器人一样,它是少数能自由进出地表的基地成员。</p>
+  </article>
+
+  <article class="page" id="page-earth" data-station="earth">
+    <header><span class="page-icon">🌍</span><h2>地球</h2><p class="page-en">EARTH</p></header>
+    <p class="page-desc">那颗淡蓝色的点,就是所有来信的方向 💙</p>
+    <p>此刻距离地球约 <strong>2.4 亿公里</strong>,光需要 <strong>13 分钟</strong>才能跑完这段路。</p>
+    <p class="dim">「仰望天空,很蓝,因为它就在那里。」</p>
+  </article>
+
+  <article class="page" id="page-dog" data-station="dog">
+    <header><span class="page-icon">🐕</span><h2>火星狗</h2><p class="page-en">GOOD BOY</p></header>
+    <p class="page-desc">全火星唯一的一条狗,职务:基地士气官 🐕</p>
+    <p>它随第一班补给船来到基地,现在负责在客厅地毯上监督人类看电视。尾巴摆动频率与访客数量成正比。</p>
+    <p>它爱串门:拱廊的感应门会为它打开,它常溜达到中央枢纽找指令长玩。但气闸外门不认它——火星地表是宇航服和机器人的地盘,它就在穹顶里称王。</p>
+    <p class="dim">汪!(它对你摇了摇尾巴)</p>
+  </article>
+
+  <article class="page" id="page-robot" data-station="robot">
+    <header><span class="page-icon">🤖</span><h2>BOOPER · 家政机器人</h2><p class="page-en">HOME BOT</p></header>
+    <p class="page-desc">居住穹顶的第四位居民,出厂编号 MARS-BOT-01,大家都叫它 BOOPER 🤖</p>
+    <p>它负责打扫穹顶地板、把温室新挖的土豆端上茶几,以及在站长忘记喂狗时用天线闪红灯抗议。巡逻路线绕沙发区一圈 120 米 —— 一天 120 圈,雷打不动。</p>
+    <p>现在托盘里那两颗土豆,是今天早上刚从五号穹顶雾培床上挖的,据说要做今晚的烤土豆。</p>
+    <p class="dim">配置:双履带全地形底盘 · 托盘式服务模块 · 电子眼自动扫描访客(别看了,说的就是你)</p>
+  </article>
+
+  <article class="page" id="page-astro1" data-station="astro1">
+    <header><span class="page-icon">👧</span><h2>基地女孩 · 动画片铁粉</h2><p class="page-en">Base Kid</p></header>
+    <p class="page-desc">基地年纪最小的居民,常驻居住穹顶沙发,主要研究方向:MARS TV 动画片单 📺</p>
+    <p>她保持着基地连续追剧纪录:327 个火星日。换台全靠那枚橙色遥控器——在火星上,遥控器就是最大的权力。火星狗是她的专属观影搭子。</p>
+    <p class="dim">座右铭:「沙发引力,是宇宙第四种基本力。」</p>
+  </article>
+
+  <article class="page" id="page-astro2" data-station="astro2">
+    <header><span class="page-icon">👩</span><h2>女队员 · 图书管理员</h2><p class="page-en">Base Librarian</p></header>
+    <p class="page-desc">图书穹顶管理员,此刻正站在书架前读第 41 本书 📖</p>
+    <p>她负责打理五排书架,和一间漂在 2.4 亿公里外的精神角落。偶尔的翻页声太轻,连火星狗都听不见。</p>
+    <p class="dim">最近在催:《百年孤独》第 3 次续借到期,请尽快归还。</p>
+  </article>
+
+  <article class="page" id="page-astro3" data-station="astro3">
+    <header><span class="page-icon">🎖</span><h2>指令长 · 基地迎宾官</h2><p class="page-en">Base Commander</p></header>
+    <p class="page-desc">MAYFLOWER 指令长,与 ARIA 轮班值守中央枢纽全息台,在岗时挥手相迎 👋</p>
+    <p>你是他迎接的第 1,024 位访客。橙色肩章是基地最高衔级,也是全火星唯一的时尚单品。</p>
+    <p>全息台实行换班制:他和 ARIA 轮流在岗,在岗位前交接——他下班后会去居住穹顶串门、到地球树旁歇脚,再回来接 ARIA 的班。所以别奇怪他不在原地,迎宾官也是要下班的。</p>
+    <p class="dim">他正在说:「欢迎来到人类第一个外星家园。」</p>
+  </article>
+
+  <article class="page" id="page-eva" data-station="eva">
+    <header><span class="page-icon">🧑‍🚀</span><h2>EVA 出舱宇航员</h2><p class="page-en">EVA CREW</p></header>
+    <p class="page-desc">基地唯一的全职外勤:穿白色 EVA 宇航服在着陆场巡逻,和舱内三位的便装形成鲜明对比 🧑‍🚀</p>
+    <p>舱外是 -63°C 的稀薄 CO₂,服内靠背上的 PLSS 生命保障背包供氧、控温、通讯——双氧罐 + 状态灯一应俱全,胸前控制单元的表盘实时显示氧量。大腿上的红色条纹是任务指挥标识,和指令长的橙色肩章遥相呼应。</p>
+    <p>巡逻路线绕停机坪外圈一圈:查四角信标、去东侧展区看看机智号直升机、顺路踢走跑道上的小石子。沙尘暴天他第一个回舱——Ls 过了 210 的日子,谁也不逞强。</p>
+    <p>巡逻完一圈,他会经南侧主气闸回枢纽打卡:外门开 → 进气闸舱 → 外门关严 → 内门开 → 进穹顶,双门从不同时开启,舱压一丝不漏。</p>
+    <p class="dim">装备:EVA 硬式上躯干 · PLSS 背包(氧量 98%)· 金色面罩 · 月尘靴</p>
+  </article>
+
+  <article class="page" id="page-humanoid" data-station="humanoid">
+    <header><span class="page-icon">✨</span><h2>ARIA · 人形助手</h2><p class="page-en">Humanoid Assistant</p></header>
+    <p class="page-desc">基地第五位居民,人形机器人 ARIA,全息台首席讲解员——与指令长轮班值守 🤖</p>
+    <p>她能在 0.3 秒内讲完全部建站史,但会体贴地放慢到 4 分钟。胸口那盏核心灯是她的"心跳",天线红灯的闪烁频率与心情成正比。</p>
+    <p>换班时间一到,她会穿过拱廊回到全息台接指令长的班;下班后则去图书穹顶和居住穹顶巡逻串门。想找她,先看一眼岗位上站的是谁。</p>
+    <p>特长:双臂 28 个自由度、讲冷笑话 0 冷场、永远知道火星狗把球叼去了哪。</p>
+    <p class="dim">编号 MARS-HUM-01 · ARIA: Autonomous Robotic Intelligence Assistant</p>
+  </article>
+
+  <footer class="beian">
+    <span>© 2026 你的名字 · 用 ♥ 在火星上搭建</span>
+    <!-- ✏️ 需要放 ICP 备案号时取消注释并填入(仅备案域名可用)
+    <a href="https://beian.miit.gov.cn" target="_blank" rel="noopener">X ICP备XXXXXXXX号</a>
+    -->
+  </footer>
+</section>
+
+<noscript><style>#world,#hud,#tip,#tooltip,#minimap{display:none}#pages{display:block}</style></noscript>
+
+<!-- 按依赖顺序加载,全部普通 script;需经 http(s) 打开(托管链接或本地
+     静态服务器),file:// 双击打开会被浏览器拦截模型加载,见页首横幅 -->
+<script src="assets/vendor/three.min.js"></script>
+<!-- GLTF / Draco 加载器(three r159 官方模块版转经典脚本,与站内 r159 核心同版本)+ Draco 解码(解码器在 assets/vendor/draco/,本地文件) -->
+<script src="assets/vendor/DRACOLoader.js"></script>
+<script src="assets/vendor/GLTFLoader.js"></script>
+<script src="assets/js/utils.js"></script>
+<script src="assets/js/config.js"></script>
+<script src="assets/js/martiantime.js"></script>
+<script src="assets/js/textures.js"></script>
+<script src="assets/js/mars.js"></script>
+<script src="assets/js/dome.js"></script>
+<script src="assets/js/living.js"></script>
+<script src="assets/js/library.js"></script>
+<script src="assets/js/cinema.js"></script>
+<script src="assets/js/greenhouse.js"></script>
+<script src="assets/js/dining.js"></script>
+<script src="assets/js/gym.js"></script>
+<script src="assets/js/lab.js"></script>
+<script src="assets/js/creatures.js"></script>
+<script src="assets/js/rover.js"></script>
+<script src="assets/js/drone.js"></script>
+<script src="assets/js/starship.js"></script>
+<script src="assets/js/models.js"></script>
+<script src="assets/js/base.js"></script>
+<script src="assets/js/water.js"></script>
+<script src="assets/js/facilities.js"></script>
+<script src="assets/js/landing.js"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/minimap.js"></script>
+<script src="assets/js/sound.js"></script>
+<script src="assets/js/main.js"></script>
+</body>
+</html>
