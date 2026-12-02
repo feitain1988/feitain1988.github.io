@@ -32,6 +32,28 @@
         fuelEl = $('#hudFuel'), armEl = $('#hudArm'), loadEl = $('#hudLoad'),
         skipBtn = $('#skipBtn');
 
+    /* ---------- 着陆声转发(sound.js)----------
+     * 包一层 ship.setFlames / setPlasma:记录当帧实际下发的
+     * 油门/等离子值,L.update 末尾原样喂给 MARS.sound.landingFrame,
+     * 声音的推力/风噪严格跟随画面用的同一组变量,不另起时间轴。 */
+    var flameNow = 0, plasmaNow = 0;
+    if (ship) {
+      var _setFlames0 = ship.setFlames, _setPlasma0 = ship.setPlasma;
+      ship.setFlames = function (p) { flameNow = p; _setFlames0(p); };
+      ship.setPlasma = function (s) { plasmaNow = s; _setPlasma0(s); };
+    }
+    function sndFrame() {
+      if (MARS.sound && MARS.sound.landingFrame) {
+        MARS.sound.landingFrame({
+          t: t, thrust: flameNow, plasma: plasmaNow, vel: hudState.vel,
+          lowerStart: T.lowerStart, seated: T.seated   // 液压声窗口跟时间轴走,不在 sound.js 里写死
+        });
+      }
+    }
+    function sndEvent(kind) {
+      if (MARS.sound && MARS.sound.landingEvent) MARS.sound.landingEvent(kind);
+    }
+
     /* ---------- 主着陆场台座 + 捕获塔 ---------- */
     var PAD = (starship && starship.padPos) ? starship.padPos
       : { x: -38, z: 38, gy: MARS.terrainHeight(-38, 38), mountTopY: MARS.terrainHeight(-38, 38) + 3.5 };
@@ -100,23 +122,26 @@
     }
 
     /* ---------- 时间轴常量（秒）---------- */
-    /* 下落+捕获段(PH3 后半程起)整体放慢:下降 4.4s + 横移进位
-     * 2.2s + 合拢 3.2s + 关机交接 1.2s + 下放 5.0s + 释放 1.6s,
-     * 让"反推悬停 → 小幅修正对准 → 慢速合拢 → 缓慢下放"的受控
-     * 回收看得清,不再像自由落体;多出来的时间同时用作基地侧
-     * 的模型等候与着色器预热窗口(见 finish 的交接门与 PH3 的
-     * 预热调用),缓解移交主厅时的卡顿。开场总长约 30 s。 */
+    /* 大气层内的垂直回收段(再入结束 8.8s 起)整体再放慢约
+     * ×1.45:下降 6.4s + 横移进位 3.2s + 合拢 4.6s + 关机交接
+     * 1.7s + 下放 7.3s + 释放 2.3s —— 带动力垂直下降要读得出
+     * "受控、沉重、从容",不是自由落体;离轨/再入段(8.8s 前)
+     * 不动。拉长出的时间同时是基地侧的预热窗口:着色器分两段
+     * 预编译(下降开始 8.8s + 合拢开始 18.4s 各一次,后一次兜住
+     * 降落途中才换上的 GLB 材质)、GLB 模型等候、PH6 摇镜途中
+     * LOD 分级随真实相机逐拍翻转,交接不堆活。开场总长约 39 s。 */
     var T = {
       bootEnd: 1.2,
       orbitEnd: 4.6,      // 轨道阶段结束（离轨完成 + 白闪）
       flashEnd: 5.0,      // 白闪结束 → 真实场景
       reentryEnd: 8.8,    // 再入结束 → 末段翻转 + 地面机位
-      captureStart: 15.4, // 悬停到位 → 筷子臂开始合拢
-      captured: 18.6,     // 夹紧确认 + 发动机关机
-      lowerStart: 19.8,   // 机械臂带舰下放开始
-      seated: 24.8,       // 落座台座
-      released: 26.4,     // 机械臂张开释放 · 固定完成
-      handoff: 30.4       // 移交漫游
+      alignStart: 15.2,   // 下降到位 → 横移进位开始
+      captureStart: 18.4, // 悬停到位 → 筷子臂开始合拢
+      captured: 23.0,     // 夹紧确认 + 发动机关机
+      lowerStart: 24.7,   // 机械臂带舰下放开始
+      seated: 32.0,       // 落座台座
+      released: 34.3,     // 机械臂张开释放 · 固定完成
+      handoff: 38.6       // 移交漫游
     };
 
     /* ---------- HUD 文案（星舰任务）---------- */
@@ -130,27 +155,27 @@
     ];
     var PHASES = [
       [0.0, '轨道离轨 · DEORBIT'],
-      [4.6, '再入大气 · ENTRY'],
-      [8.8, '翻转反推 · FLIP & BURN'],
-      [13.2, '对准捕获塔 · ALIGN TO TOWER'],
-      [15.4, '筷子合拢 · CHOPSTICKS CLOSING'],
-      [18.6, '捕获确认 · CAPTURED'],
-      [19.8, '下放台座 · LOWERING'],
-      [24.8, '台座固定 · SECURED']
+      [T.orbitEnd, '再入大气 · ENTRY'],
+      [T.reentryEnd, '翻转反推 · FLIP & BURN'],
+      [T.alignStart, '对准捕获塔 · ALIGN TO TOWER'],
+      [T.captureStart, '筷子合拢 · CHOPSTICKS CLOSING'],
+      [T.captured, '捕获确认 · CAPTURED'],
+      [T.lowerStart, '下放台座 · LOWERING'],
+      [T.seated, '台座固定 · SECURED']
     ];
     var STATUS_QUEUE = [
       [1.25, '目的地：杰泽罗撞击坑 · 主着陆场捕获塔', ''],
       [4.55, '星舰离轨完成', ''],
       [5.05, '腹部朝下再入大气层', ''],
       [8.85, '末段翻转 · 猛禽反推点火', ''],
-      [9.6, '对准 Mechazilla 捕获塔 · 筷子臂张开待命', ''],
-      [13.45, '横移进位 · 滑入筷子臂之间', ''],
-      [14.7, '悬停对准 · 等待捕获窗口', ''],
-      [15.65, '机械臂合拢 · 夹住星舰捕获点', ''],
-      [18.75, '捕获确认 · 发动机关机 · 舰重交给筷子臂', 'big'],
-      [20.0, '机械臂下放 · 缓缓送往发射台座', ''],
-      [25.0, '台座固定完成 · 星舰回收成功', 'big'],
-      [27.8, '欢迎回家 · WELCOME TO MAYFLOWER', 'big']
+      [9.8, '对准 Mechazilla 捕获塔 · 筷子臂张开待命', ''],
+      [15.45, '横移进位 · 滑入筷子臂之间', ''],
+      [17.3, '悬停对准 · 等待捕获窗口', ''],
+      [18.65, '机械臂合拢 · 夹住星舰捕获点', ''],
+      [23.15, '捕获确认 · 发动机关机 · 舰重交给筷子臂', 'big'],
+      [24.9, '机械臂下放 · 缓缓送往发射台座', ''],
+      [32.2, '台座固定完成 · 星舰回收成功', 'big'],
+      [35.7, '欢迎回家 · WELCOME TO MAYFLOWER', 'big']
     ];
 
     /* ---------- 遥测数字 ---------- */
@@ -226,6 +251,8 @@
       if (MARS.mt && MARS.mt.endOpening) MARS.mt.endOpening();
       /* 塔臂驱动交还 starship.js 的待命巡游动画 */
       MARS.landingCapture = null;
+      /* 着陆声收尾:发动机/呼啸/液压平滑归零(正常结束与跳过同路) */
+      if (MARS.sound && MARS.sound.landingEnd) MARS.sound.landingEnd();
       /* 着陆船隐去 + 台座船复位：台座上恢复待发星舰(只有船,
        * 与着陆船同一份构图),探索模式构图与着陆前一致；
        * 助推器回收架等静态设施不受影响 */
@@ -429,24 +456,26 @@
        * 例外:飞船离悬停点 >30 m 时升降车停在待机高度不跟随，
        * 且 driveTower 内有 1~27 m 行程钳制，升降车永不离塔。 */
       else if (t < T.captureStart) {
-        /* 着色器预热(只做一次,放在地面机位切入的第一帧):把全场
-         * 材质先编译一遍 —— 下落段拉长出的时间就是基地侧的预热
-         * 窗口,免得移交主厅的第一帧现编译着色器卡顿。编译只发生
-         * 在这一个编排好的时刻,不逐帧做,不拖慢下落本身。 */
+        /* 着色器预热第一段(地面机位切入的第一帧):把全场材质先
+         * 编译一遍 —— 下落段拉长出的时间就是基地侧的预热窗口,
+         * 免得移交主厅的第一帧现编译着色器卡顿。第二段在合拢
+         * 开始时(PH4a 首帧)再编译一次,兜住下降途中才异步换上
+         * 的 GLB 模型材质。两次都只发生在编排好的时刻,不逐帧
+         * 做,不拖慢下落本身。 */
         if (!L._prewarmed) {
           L._prewarmed = true;
           try { if (ctx.renderer && ctx.renderer.compile) ctx.renderer.compile(scene, camera); } catch (e) { /* 预热失败不挡着陆 */ }
         }
         var u3 = MARS.smoothstep(T.reentryEnd, T.captureStart, t);
-        // 翻转：腹部姿态 → 竖直（前 1.4s 完成著名的 flip 机动）
-        var flip = MARS.smoothstep(T.reentryEnd, T.reentryEnd + 1.4, t);
+        // 翻转：腹部姿态 → 竖直（前 2.0s 完成著名的 flip 机动，随下降段一同放慢）
+        var flip = MARS.smoothstep(T.reentryEnd, T.reentryEnd + 2.0, t);
         ship.group.rotation.set(MARS.lerp(-1.12, 0, flip), 0, MARS.lerp(0.10 * Math.sin(t * 0.5), 0, flip));
         /* 轨迹(照真实 Mechazilla 捕获的末段走法):先下降到捕获塔
          * 外侧的待命点(离塔更远一侧、与悬停点同高),再横移滑进
          * 两根张开的筷子臂之间 —— 真实捕获里飞行器是"平移进位"
          * 而不是直落到塔口,直落穿臂既不真实也穿帮。 */
-        var u3a = MARS.smoothstep(T.reentryEnd, 13.2, t);            // 下降段（4.4s：反推减速、缓慢下降）
-        var u3b = MARS.smoothstep(13.2, T.captureStart, t);          // 横移进位段（2.2s：平移滑入臂间）
+        var u3a = MARS.smoothstep(T.reentryEnd, T.alignStart, t);    // 下降段（6.4s：反推减速、缓慢下降）
+        var u3b = MARS.smoothstep(T.alignStart, T.captureStart, t);  // 横移进位段（3.2s：平移滑入臂间）
         var apX = hoverPos.x + 2.45, apZ = hoverPos.z - 0.86;        // 外侧待命点(沿塔→台座轴线外推 2.6 m)
         var dX = MARS.lerp(-2, apX, MARS.easeOutCubic(u3a));
         var dY = MARS.lerp(250, hoverPos.y, MARS.easeInOutQuad(u3a));
@@ -462,13 +491,13 @@
         ship.setPlasma(1 - MARS.smoothstep(7.8, 9.35, t));
         // 筷子捕获不需要着陆腿：全程收拢
         ship.setLegs(0);
-        /* 猛禽点火要干脆：真实猛禽点火一亮就是亮的，不随 1.4 s
+        /* 猛禽点火要干脆：真实猛禽点火一亮就是亮的，不随 2.0 s
          * 翻转慢慢爬——翻转开始后 0.35 s 内火焰先冲到 0.68 的
          * 明显可见推力，其后随翻转进度补到满推（取两者较大值，
-         * 单调不回落）；船体翻转转角仍是原来的 1.4 s，不动。
-         * 12.6 s 起的收推力曲线与原先完全一致。 */
+         * 单调不回落）。收推力从下降到位前 0.6 s 起、到悬停到位
+         * 止，曲线形状与放慢前一致，只是随时间轴一同拉伸。 */
         var ignite = MARS.smoothstep(T.reentryEnd, T.reentryEnd + 0.35, t);
-        var fire = Math.max(flip, ignite * 0.68) * (1 - MARS.smoothstep(12.6, T.captureStart, t) * 0.55);
+        var fire = Math.max(flip, ignite * 0.68) * (1 - MARS.smoothstep(T.alignStart - 0.6, T.captureStart, t) * 0.55);
         if (u3b > 0 && u3b < 1) fire *= 1 - 0.22 * Math.sin(u3b * Math.PI);
         ship.setFlames(fire);
         // 筷子臂张开待命;升降车高度分段处理:飞船离悬停点还远
@@ -486,7 +515,7 @@
           var blend = 1 - bk * bk * (3 - 2 * bk);
           towerShipY = parkShipY + (ship.group.position.y - parkShipY) * blend;
         }
-        driveTower(MARS.lerp(0.35, 1, MARS.smoothstep(9.2, 10.6, t)), towerShipY, false);
+        driveTower(MARS.lerp(0.35, 1, MARS.smoothstep(9.4, 11.8, t)), towerShipY, false);
         // 引擎吹尘（越接近台面越猛，尘从台座/坪面扬起）
         if (ship.group.position.y < PAD.mountTopY + 26 && (t % 0.09) < dt) {
           burstDust(new THREE.Vector3(ship.group.position.x, PAD.gy + 0.55, ship.group.position.z),
@@ -500,16 +529,23 @@
           ship.group.position.z
         );
         camera.lookAt(camTarget);
-        shakePower = MARS.smoothstep(9.0, 10.2, t) * 0.25 * (1 - MARS.smoothstep(14.2, 15.2, t));
+        shakePower = MARS.smoothstep(9.0, 10.2, t) * 0.25 * (1 - MARS.smoothstep(T.captureStart - 1.2, T.captureStart - 0.2, t));
         hudState.alt = MARS.lerp(8000, hoverPos.y - seatPos.y, u3);
         hudState.vel = MARS.lerp(210, 0, u3);
         hudState.fuel = MARS.lerp(72, 22, u3);
-        hudState.arm = t < 10.6 ? '张开中' : '张开待命';
+        hudState.arm = t < 11.8 ? '张开中' : '张开待命';
         hudState.load = 0;
       }
 
       /* ================= PH4a 筷子合拢捕获（悬停夹紧）================= */
       else if (t < T.captured) {
+        /* 着色器预热第二段(合拢首帧,只做一次):下降途中异步换上
+         * 的 GLB 模型材质在这里补编译 —— 拉长后的下降段把两次
+         * 编译摊开在相隔约 10 s 的两个编排时刻,交接帧不再现编译 */
+        if (!L._prewarmed2) {
+          L._prewarmed2 = true;
+          try { if (ctx.renderer && ctx.renderer.compile) ctx.renderer.compile(scene, camera); } catch (e) { /* 预热失败不挡着陆 */ }
+        }
         var uc = MARS.smoothstep(T.captureStart, T.captured, t);
         // 悬停微调：小幅浮动随合拢进度收敛，舰体保持对准塔臂
         ship.group.position.set(
@@ -532,7 +568,7 @@
         camTarget.set(ship.group.position.x, ship.group.position.y + 4.6, ship.group.position.z);
         camera.lookAt(camTarget);
         // 夹头贴合瞬间:一下短促的接触顿挫(金属相接的"哐")
-        if (uc >= 0.985 && !L._clamped) { L._clamped = true; shakePower = 0.17; }
+        if (uc >= 0.985 && !L._clamped) { L._clamped = true; shakePower = 0.17; sndEvent('clamp'); }
         else shakePower = 0.06;
         hudState.alt = ship.group.position.y - seatPos.y;
         hudState.vel = 0;
@@ -587,6 +623,7 @@
           L._seated = true;
           burstDust(new THREE.Vector3(PAD.x + 2, PAD.gy + 0.6, PAD.z - 4), 160, 6);
           shakePower = 0.3;
+          sndEvent('seat');
         }
         var ur = MARS.smoothstep(T.seated, T.released, t);
         ship.group.position.copy(seatPos);
@@ -647,6 +684,9 @@
         if (armEl) armEl.textContent = hudState.arm;
         if (loadEl) loadEl.innerHTML = Math.max(0, hudState.load) + ' <small>t</small>';
       }
+
+      /* 着陆声:把本帧的油门/等离子/速度喂给 sound.js(与画面同源) */
+      sndFrame();
 
       updateDust(dt);
     };

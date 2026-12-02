@@ -436,7 +436,7 @@
        镜头从当前机位沿三次贝塞尔曲线先爬升到基地上空约 200 m
        (基地在下方缩小、地形方块与 planetBall 的星球弧度显现),
        再弧线飞向空间站、减速停在站外约 37 m 的观景点(站体居中、
-       火星与基地在下方);全程约 27 s,慢-快-慢缓动,途中 #spaceAlt
+       火星与基地在下方);全程约 15 s,慢-快-慢缓动,途中 #spaceAlt
        显示高度读数。到达后转为以空间站为中心的环绕控制:拖动绕
        站旋转、滚轮/双指缩放 20–1500 m(拉远看星球弧度与下方小点
        似的基地)。按 1 / 再按 5 / Esc 启动约 18 s 的平滑下降,沿
@@ -449,15 +449,13 @@
     var spaceMode = false;
     var spaceFlight = null;      // {phase:'up'|'down', t, dur, p0..p3, l0, l1, look}
     var SPACE_HOME = null;       // 进入太空视角前的地面环绕状态快照(下降目的地)
-    var SPACE_STATION = new THREE.Vector3(95, 78, -105);   // 与 starship.js DEPOT 一致;下方按 POI 再校准
-    if (MARS.POI) {
-      for (var _spI = 0; _spI < MARS.POI.length; _spI++) {
-        if (MARS.POI[_spI].id === 'depot') {
-          SPACE_STATION.set(MARS.POI[_spI].look[0], MARS.POI[_spI].look[1], MARS.POI[_spI].look[2]);
-          break;
-        }
-      }
-    }
+    /* 太空视角的目的地 = 轨道亮点的实时位置:空间站在 300 km 真
+       实轨道上运行(starship.js 的 MARS.depotOrbitPos,周期 113
+       分钟),SPACE_STATION 是它的本地镜像,进入太空视角时、上升
+       途中、环绕期间持续从亮点刷新。旧的低空点 (95,78,-105) 只
+       是导览特写的集结示意位,不再作为太空视角的目的地。 */
+    var SPACE_STATION = new THREE.Vector3(95, 78, -105);
+    if (MARS.depotOrbitPos) SPACE_STATION.copy(MARS.depotOrbitPos);
     var spaceAltEl = document.getElementById('spaceAlt');
     var spaceAltTimer = 0;
     MARS.spaceRef = {              // 调试/探针用(与 possessRef/fpvRef 同例)
@@ -501,7 +499,8 @@
         CTRL_SAVE = { minPhi: ctrl.minPhi, maxPhi: ctrl.maxPhi, minR: ctrl.minR, maxR: ctrl.maxR };
       }
       spaceMode = true;
-      MARS.depotShow = true;   // 上升全程点亮集结站体:飞向它、看着它由小变大(常态它只是轨道上的一颗亮点)
+      MARS.depotShow = true;   // 上升全程:站体模型在轨道亮点处现身,飞向它、看着它由小变大(常态它只是轨道上的一颗亮点)
+      if (MARS.depotOrbitPos) SPACE_STATION.copy(MARS.depotOrbitPos);   // 目的地 = 亮点此刻的在轨位置
       viewMode = 'space'; syncViewBar();
       var dest = stationViewPos(new THREE.Vector3());
       var p0 = camera.position.clone();
@@ -512,13 +511,13 @@
       p2.z += (dest.z - SPACE_STATION.z) * 2.2;
       p2.y = dest.y + 150;
       spaceFlight = {
-        phase: 'up', t: 0, dur: 27,
+        phase: 'up', t: 0, dur: 15,
         p0: p0, p1: p1, p2: p2, p3: dest,
         l0: ctrl.target.clone(), l1: SPACE_STATION.clone(), look: ctrl.target.clone()
       };
       spaceAltTimer = 1;                                         // 首帧即刷高度读数
       if (spaceAltEl) spaceAltEl.classList.add('on');
-      MARS.ui.showTip('🚀 正在上升至火星轨道空间站 · 全程约 27 秒 · 途中按 1 / 5 / Esc 可随时下降返回', 5600);
+      MARS.ui.showTip('🚀 正在上升至火星轨道空间站 · 全程约 15 秒 · 途中按 1 / 5 / Esc 可随时下降返回', 5600);
     }
     function startSpaceDescent() {
       if (!spaceMode || !SPACE_HOME) return;
@@ -572,9 +571,33 @@
       viewMode = 'orbit'; syncViewBar();
       MARS.ui.showTip('↩ 已回到地面环绕视角', 3000);
     }
+    /* 太空环绕期间:空间站沿轨道继续运行(约 1.9 m/模拟秒),每帧把
+       环绕中心平移亮点的位移量 —— 相机由 applyCamera 按 target +
+       球面角重算位置,中心平移后相对站体的环绕几何不变,站体始
+       终留在画面中心,而不是停在进入时那一瞬的旧坐标上 */
+    var _spDelta = new THREE.Vector3();
+    function followStationOrbit() {
+      if (!MARS.depotOrbitPos) return;
+      _spDelta.copy(MARS.depotOrbitPos).sub(SPACE_STATION);
+      if (_spDelta.lengthSq() < 1e-10) return;
+      SPACE_STATION.copy(MARS.depotOrbitPos);
+      ctrl.target.add(_spDelta);
+      ctrl.tTarget.add(_spDelta);
+    }
     function updateSpaceFlight(dt) {
       var f = spaceFlight;
       if (!f) return;
+      if (f.phase === 'up' && MARS.depotOrbitPos) {
+        /* 上升途中归航:空间站在轨运行,终点 / 接近点 / 视线目标每
+           帧刷新为亮点的实时位置(15 s 内亮点只走约 0.8°,修正平滑) */
+        SPACE_STATION.copy(MARS.depotOrbitPos);
+        stationViewPos(f.p3);
+        f.p2.copy(f.p3);
+        f.p2.x += (f.p3.x - SPACE_STATION.x) * 2.2;
+        f.p2.z += (f.p3.z - SPACE_STATION.z) * 2.2;
+        f.p2.y = f.p3.y + 150;
+        f.l1.copy(SPACE_STATION);
+      }
       f.t += dt;
       var u = MARS.clamp(f.t / f.dur, 0, 1);
       spBezier(_spPos, f.p0, f.p1, f.p2, f.p3, spEase(u));
@@ -915,6 +938,7 @@
         toPos: INTRO_TO,
         toLook: a3HeadWorld(new THREE.Vector3())
       };
+      document.body.classList.add('intro');   // 运镜期间 showTip 总闸保持关闭(见 ui.js)
       MARS.ui.showTip('🧑‍🚀 指令长在中央枢纽向你招手 · 点击画面可跳过运镜', 6000);
       return true;
     }
@@ -926,6 +950,7 @@
       ctrl.tTarget.copy(ctrl.target);
       syncControlFromCamera();
       intro = null;
+      document.body.classList.remove('intro');   // 运镜结束,showTip 总闸打开(其后的操作提示正常弹)
     }
     function updateIntro(dt) {
       intro.t += dt;
@@ -953,15 +978,24 @@
     });
     MARS.ui.register(clickables);
     MARS.minimap.init({ camera: camera, ctrl: ctrl });
-    // 小地图图层开关:⚡电网 / 💧管网(走向与能源屏馈线页同源)
+    // 小地图图层开关:⚡电网 / 💧管网(走向与能源屏馈线页同源)。
+    // 点按走 pointerdown + click 双通道去重:移动端 WebKit/WKWebView 上
+    // 个别点按的合成 click 会被手势识别吞掉(表现为"选中后再点关不掉"),
+    // pointerdown 必达;同一次点按随后到达的 click 按时间戳去重,只翻转一次。
+    // 键盘 Enter/空格只有 click、鼠标两通道都有,都只生效一次。
     [['btnGridLayer', 'grid'], ['btnPipeLayer', 'pipes']].forEach(function (pair) {
       var btn = document.getElementById(pair[0]);
       if (!btn) return;
-      btn.addEventListener('click', function () {
+      var lastEvt = -1e9;
+      function onToggle(e) {
+        if (e.timeStamp - lastEvt < 400) return;
+        lastEvt = e.timeStamp;
         var st = MARS.minimap.toggleLayer(pair[1]);
         btn.classList.toggle('on', pair[1] === 'grid' ? st.grid : st.pipes);
         btn.setAttribute('aria-pressed', String(pair[1] === 'grid' ? st.grid : st.pipes));
-      });
+      }
+      btn.addEventListener('pointerdown', onToggle);
+      btn.addEventListener('click', onToggle);
     });
     // 重播着陆:保留其余参数、把 skip 设为 0 后重新加载,从头播放星舰着陆开场
     var replayBtn = document.getElementById('replayBtn');
@@ -983,6 +1017,7 @@
       onDone: function () {
         state.mode = 'explore';
         cullStaggerStart = T;   // 分级翻转错峰窗口从交接这一刻起算(见 updateCulling)
+        mmTimer = -0.9;         // 小地图首绘推迟到交接后约 1 s:不与 UI 淡入、首批分级翻转挤在同一帧
         syncControlFromCamera();
         document.body.classList.add('explore');
         // 调试/直达:?goto=兴趣点 id(greenhouse / works / oxygen …),着陆后镜头直接飞过去
@@ -1214,13 +1249,16 @@
       if (ac.proxy) ac.proxy.visible = false;
     }
     var cullTimer = 0;
-    var cullStaggerStart = -99;   // 着陆交接时刻(主循环 T);交接后 3.5s 内分级翻转错峰,见下
+    var cullStaggerStart = -99;   // 着陆交接时刻(主循环 T);交接后 10s 内分级翻转错峰,见下
     function updateCulling() {
       var cx = camera.position.x, cz = camera.position.z, i, zn, dx, dz, d;
-      /* 交接错峰:着陆移交后相机从着陆场跳到基地,内景/居民的远近
-       * 档会在同一拍集体翻转 —— 交接后 3.5 s 内每拍最多翻 2 个,
-       * 其余顺延到后续拍,免得全挤在交接那一帧 */
-      var maxFlips = (T - cullStaggerStart < 3.5) ? 2 : 99;
+      /* 交接错峰:分级翻转先在拉长后的下降段里预摊 —— 着陆期间
+       * 本函数照常按真实相机(台座机位 → PH6 摇镜)逐拍运行,远近
+       * 档随镜头移动陆续翻转,不再全攒到交接一刻;交接后再留
+       * 10 s 错峰窗(覆盖 0.55s 停顿 + 5.6s 开场运镜全程并留余量)
+       * 每拍最多翻 2 个,其余顺延到后续拍,免得翻转挤在同一帧、
+       * 或在运镜后半段窗口一关就集体翻转造成卡顿 */
+      var maxFlips = (T - cullStaggerStart < 10) ? 2 : 99;
       var flips = 0;
       for (i = 0; i < interiorZones.length; i++) {
         zn = interiorZones[i];
@@ -1350,6 +1388,7 @@
       if (state.mode === 'landing' && landing && landing.update) {
         landing.update(dt);
       } else {
+        if (spaceMode && !spaceFlight && !fpv.on && !possess.on) followStationOrbit();   // 太空环绕:中心实时跟随在轨运行的空间站
         if (fpv.on) {
           updateFPV(dt);
         } else if (possess.on) {
@@ -1368,6 +1407,9 @@
           if (mmTimer >= 0.1) { MARS.minimap.update(mmTimer); mmTimer = 0; }
         }
       }
+
+      /* ---- 声音场景更新:室内外背景音切换 + 脚步声(sound.js)---- */
+      if (MARS.sound && MARS.sound.update) MARS.sound.update(dt);
 
       /* ---- 远近分级(4 Hz):穹顶内景 / 居民按相机距离显隐 ---- */
       cullTimer += dt;

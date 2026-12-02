@@ -281,9 +281,14 @@
       for (var i = 0; i < N; i++) {
         // 全天球均匀:轨道上各个方向都有星,只有火星本体挡住的那
         // 部分没有;地面视角里下半球的星被地形/星球本体遮挡,看不见
+        // 半径 3800:星群每帧以相机为中心(world.update),半径必须
+        // 大于相机到星球表面的最大距离(太空视角拉远至 1500 m 时
+        // 约 2000 m),朝向火星的星点才会落在星球近表面之后、被
+        // 深度遮挡;旧值 600 时这批星点反而悬在星球圆盘前面,火
+        // 星看着像透明的。3800 仍在相机远裁面 6000 以内,不会被裁
         var u = rng(), v = rng() * 2 - 1;
         var theta = u * Math.PI * 2, phi = Math.acos(v);
-        var r = 600;
+        var r = 3800;
         arr[i * 3] = Math.sin(phi) * Math.cos(theta) * r;
         arr[i * 3 + 1] = Math.cos(phi) * r;
         arr[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * r;

@@ -162,6 +162,11 @@
 
       /* ---------- 提示条 ---------- */
       ui.showTip = function (text, ms) {
+        /* 开场总闸:着陆未交接(body.explore 未加)或开场运镜中(body.intro)
+           一律丢弃 —— 火卫一升起 / 沙尘暴 / 指挥长招手 / 流速切换等提醒
+           不在开场期间弹;交接且运镜结束后恢复正常。以后新增的提醒
+           走 showTip 的都会自动被这道闸管住 */
+        if (!document.body.classList.contains('explore') || document.body.classList.contains('intro')) return;
         ui.tip.textContent = text;
         ui.tip.classList.add('on');
         clearTimeout(ui._tipTimer);

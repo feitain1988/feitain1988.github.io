@@ -15,14 +15,14 @@
 <!--
   ============================================================
   🚀 火星基地 · MAYFLOWER
-  人类第一个外星定居点
-  
+  人类第一个外星定居点 —— 透明穹顶 3D 个人网站
+  灵感来源: terryhu.cn (Homecraft)
+
   ✏️ 如何把它变成"你的"网站:
-     1. 全局替换「你的名字」(包括 <title>)
-     2. 3D 场景里的书架书目 / 影视库地址 / 地图兴趣点
+     1. 3D 场景里的书架书目 / 影视库地址 / 地图兴趣点
         → 全部在 js/config.js 里改(有注释)
-     3. 文字内容(关于我/作品/联系方式)→ 改下面 #pages 区域
-     4. 部署: 整个文件夹丢到任意静态托管即可,无需服务器
+     2. 文字内容(关于我/作品/联系方式)→ 改下面 #pages 区域
+     3. 部署: 整个文件夹丢到任意静态托管即可,无需服务器
 -->
 </head>
 <body>
@@ -92,11 +92,11 @@
 
 <!-- 视角切换栏(探索模式显示,左上角;js/main.js 驱动,快捷键 1/2/3/4/5) -->
 <nav id="viewBar" aria-label="视角切换">
-  <button type="button" data-view="orbit" class="on" aria-pressed="true">🛰 环绕 <kbd>1</kbd></button>
-  <button type="button" data-view="fpv" aria-pressed="false">👁 漫游 <kbd>2</kbd></button>
-  <button type="button" data-view="entity" aria-pressed="false">🧑‍🚀 实体视角 <kbd>3</kbd></button>
-  <button type="button" data-view="top" aria-pressed="false">🦅 鸟瞰 <kbd>4</kbd></button>
-  <button type="button" data-view="space" aria-pressed="false" title="从地面逐渐上升,飞抵火星轨道空间站">🪐 太空俯瞰 <kbd>5</kbd></button>
+  <button type="button" data-view="orbit" class="on" aria-pressed="true" aria-label="环绕视角" title="环绕"><span class="vb-ic" aria-hidden="true">🔄</span> <span class="vb-tx">环绕</span> <kbd>1</kbd></button>
+  <button type="button" data-view="fpv" aria-pressed="false" aria-label="漫游视角" title="漫游"><span class="vb-ic" aria-hidden="true">🚶</span> <span class="vb-tx">漫游</span> <kbd>2</kbd></button>
+  <button type="button" data-view="entity" aria-pressed="false" aria-label="实体视角" title="实体视角"><span class="vb-ic" aria-hidden="true">👤</span> <span class="vb-tx">实体视角</span> <kbd>3</kbd></button>
+  <button type="button" data-view="top" aria-pressed="false" aria-label="鸟瞰视角" title="鸟瞰"><span class="vb-ic" aria-hidden="true">🦅</span> <span class="vb-tx">鸟瞰</span> <kbd>4</kbd></button>
+  <button type="button" data-view="space" aria-pressed="false" aria-label="太空俯瞰视角" title="太空俯瞰:从地面逐渐上升,飞抵火星轨道空间站"><span class="vb-ic" aria-hidden="true">🪐</span> <span class="vb-tx">太空俯瞰</span> <kbd>5</kbd></button>
 </nav>
 
 <!-- 实体第一视角:头顶横幅(当前附身的实体名)+ 操作提示(js/main.js 驱动) -->
@@ -116,15 +116,15 @@
 
 <!-- 第一人称漫游 UI -->
 <button id="fpvBtn" type="button" title="快捷键 V">👁 第一人称漫步</button>
-<!-- 环境声开关(WebAudio 程序化火星风声,默认静音;js/sound.js 驱动) -->
-<button id="soundBtn" type="button" aria-pressed="false" title="火星风声 / 舱内底噪">🔇 环境声:关</button>
+<!-- 环境声开关(WebAudio 程序化合成,默认开启;首次手势后自动解锁出声;js/sound.js 驱动) -->
+<button id="soundBtn" class="on" type="button" aria-pressed="true" aria-label="环境声开关" title="火星风声 / 室内底噪 / 着陆声">🔊<span class="btn-label"> 环境声:开</span></button>
 <!-- 小地图图层开关(常驻可见,与 fpvBtn 同系;js/main.js 驱动,图层画在左下小地图上) -->
-<button id="btnGridLayer" class="layerBtn" type="button" aria-pressed="false" title="在小地图上显示地下电网走向与配电节点">⚡ 电网</button>
-<button id="btnPipeLayer" class="layerBtn" type="button" aria-pressed="false" title="在小地图上显示水/气管网走向">💧 管网</button>
+<button id="btnGridLayer" class="layerBtn" type="button" aria-pressed="false" aria-label="电网图层开关" title="在小地图上显示地下电网走向与配电节点">⚡<span class="btn-label"> 电网</span></button>
+<button id="btnPipeLayer" class="layerBtn" type="button" aria-pressed="false" aria-label="管网图层开关" title="在小地图上显示水/气管网走向">💧<span class="btn-label"> 管网</span></button>
 <!-- 重播着陆:以 ?skip=0 重新加载,从头播放星舰着陆开场(js/main.js 驱动) -->
 <button id="replayBtn" class="layerBtn" type="button" title="从头重播星舰着陆开场动画">🚀 重播着陆</button>
 <div id="crosshair" aria-hidden="true"></div>
-<div id="fpvTip">WASD 移动 · Shift 疾跑 · 移动鼠标转头 · ESC / V 退出(手机:左下摇杆走路 · 拖动画面转头)</div>
+<div id="fpvTip"><span class="tip-keys">WASD 移动 · Shift 疾跑 · 移动鼠标转头 · ESC / V 退出</span><span class="tip-touch">(手机:左下摇杆走路 · 拖动画面转头)</span></div>
 <!-- 手机 FPV 虚拟摇杆(仅第一人称 + 触屏时显示;js/main.js 驱动) -->
 <div id="joystick" aria-hidden="true"><div id="joyKnob"></div></div>
 
@@ -142,7 +142,7 @@
 <!-- 页面内容卡片(点击 3D 物体打开;无 JS 时作为纯页面显示) -->
 <section id="pages" aria-label="页面内容">
 
-  <h1 class="plain-title">你的名字的火星基地 🚀</h1>
+  <h1 class="plain-title">火星基地 🚀</h1>
   <p class="plain-sub">星舰已被 Mechazilla 捕获塔的筷子臂在半空夹住回收、缓缓下放到杰泽罗撞击坑主着陆场的台座上,欢迎来到 Mayflower,人类在火星上的家园。</p>
 
   <!-- ============ 关于我(点击 中央全息台)============ -->
@@ -171,7 +171,7 @@
       </div>
       <div class="about-text">
         <!-- ✏️ 改成你的自我介绍 -->
-        <p>你好,我是<strong>你的名字</strong>,MAYFLOWER 的首任站长 🧑‍🚀。</p>
+        <p>你好,我是 MAYFLOWER 的首任站长 🧑‍🚀。</p>
         <p>白天维护穹顶、太阳能阵列和制氧站,晚上在图书室读书、在影院看老电影。偶尔开着 Cybertruck 去隔壁陨石坑串门,顺便给温室的土豆除除草。</p>
         <p>穹顶增压正常,氧气充足,气闸门永远为访客敞开。</p>
         <div class="about-foot">
@@ -227,7 +227,7 @@
       <li data-goto="cargoship"><i>🚀</i><div><h4>金星货船</h4><p>星舰货运版 · 火星↔金星转移轨道往返</p></div><span>GO ›</span></li>
     </ul>
     <p class="dim" style="margin-top:14px">🚪 穹顶之间的拱廊门都是感应气阀门:居民、机器人和火星狗靠近会自动开合。南侧主气闸是双门互锁——外门关严了内门才开,只有穿宇航服的人和机器人能出舱;火星狗只在穹顶里活动,气闸外门不会为它打开。</p>
-    <p class="dim" style="margin-top:14px">💡 想亲身逛逛?左上角「视角」栏可切换五种视角:环绕 / 第一人称漫游 / 实体第一视角 / 鸟瞰 / 太空俯瞰(快捷键 <b>1–5</b>,漫游也可按 <b>V</b>;太空俯瞰会让镜头从地面缓缓上升、飞抵火星轨道空间站(全程约 27 秒,途中能看见基地在下方缩小、火星弧面逐渐展开),到达后可绕站环绕、缩放 20–1500 米,按 1 / 5 / Esc 再平滑下降返回地面)。点选任意居民或机器人,在弹出菜单里选「进入第一视角」,就能借它的眼睛看基地,还能用 WASD / 方向键替它走两步——松开按键,它会自己回去巡逻。手机上用左下虚拟摇杆走路、单指拖动转头、双指缩放、双击任意物品聚焦特写。</p>
+    <p class="dim" style="margin-top:14px">💡 想亲身逛逛?左上角「视角」栏可切换五种视角:环绕 / 第一人称漫游 / 实体第一视角 / 鸟瞰 / 太空俯瞰(快捷键 <b>1–5</b>,漫游也可按 <b>V</b>;太空俯瞰会让镜头从地面缓缓上升、飞抵火星轨道空间站(全程约 15 秒,途中能看见基地在下方缩小、火星弧面逐渐展开),到达后可绕站环绕、缩放 20–1500 米,按 1 / 5 / Esc 再平滑下降返回地面)。点选任意居民或机器人,在弹出菜单里选「进入第一视角」,就能借它的眼睛看基地,还能用 WASD / 方向键替它走两步——松开按键,它会自己回去巡逻。手机上用左下虚拟摇杆走路、单指拖动转头、双指缩放、双击任意物品聚焦特写。</p>
   </article>
 
   <!-- ============ 图书室(点击 书架上的书带)============ -->
@@ -668,7 +668,7 @@
   </article>
 
   <footer class="beian">
-    <span>© 2026 你的名字 · 用 ♥ 在火星上搭建</span>
+    <span>© 2026 用 ♥ 在火星上搭建</span>
     <!-- ✏️ 需要放 ICP 备案号时取消注释并填入(仅备案域名可用)
     <a href="https://beian.miit.gov.cn" target="_blank" rel="noopener">X ICP备XXXXXXXX号</a>
     -->

@@ -33,6 +33,7 @@
     { key: 'gym', x: -29.8, z: -8.5, R: 8.5 },
     { key: 'lab', x: 28, z: -8, R: 6.5 }
   ];
+  MARS.DOME_LIST = DOMES;   // sound.js 室内外判定读它(相机是否在穹顶内)
 
   /* 拱廊线段(世界坐标端点,含门框内缩) */
   var TUBES = [

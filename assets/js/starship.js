@@ -531,9 +531,10 @@
      * 真实轨道:低火星轨道 300 km、轨道速度 3.41 km/s、周期约
      * 113 分钟。本站的常态形象是绕火星球运行的一颗亮点(见下方
      * buildOrbitPoint,像从地面看国际空间站过境);这座精细模型
-     * 只作导览特写 / 太空上升抵达时的集结形象,常态隐藏(与金星
-     * 站「晨星」同一套做法),不再杵在基地旁边的低空。DEPOT 是
-     * 特写集结位置,不是空间站的真实位置。 */
+     * 只在导览特写(集结于 DEPOT 示意)与太空视角(钉在亮点的实
+     * 时轨道位置上)时出现,常态隐藏(与金星站「晨星」同一套做
+     * 法),不再杵在基地旁边的低空。DEPOT 是特写集结位置,不是
+     * 空间站的真实位置。 */
     var DEPOT = new THREE.Vector3(95, 78, -105);
     var depot = new THREE.Group();
     depot.position.copy(DEPOT);
@@ -640,7 +641,7 @@
     var ORB_E2 = new THREE.Vector3(0, ORB_E1.z, -ORB_E1.y);    // 与 E1 正交的轨道面内基底
     var orbPoint = new THREE.Group();
     scene.add(orbPoint);
-    var orbHaloMat;
+    var orbHaloMat, orbCore, orbHalo;
     (function buildOrbitPoint() {
       var cv = document.createElement('canvas'); cv.width = cv.height = 64;
       var cx2 = cv.getContext('2d');
@@ -656,6 +657,7 @@
       core.scale.set(5, 5, 1);
       core.raycast = function () { };
       orbPoint.add(core);
+      orbCore = core;
       orbHaloMat = new THREE.SpriteMaterial({
         map: tx, color: 0xbfd9ff, fog: false, depthWrite: false, transparent: true,
         opacity: 0.5, blending: THREE.AdditiveBlending
@@ -664,6 +666,7 @@
       halo.scale.set(15, 15, 1);
       halo.raycast = function () { };
       orbPoint.add(halo);
+      orbHalo = halo;
       /* 点击热区:透明球,只负责被点中,不渲染任何像素 */
       var hit = new THREE.Mesh(new THREE.SphereGeometry(16, 10, 8),
         new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, fog: false }));
@@ -896,15 +899,26 @@
        * 113 分钟,不走视锥活动门 —— 它在天上任何视角都该在动) */
       orbPosAt((MARS.mt && MARS.mt.state) ? MARS.mt.state.simMs : tt * 1000, orbPoint.position);
       if (orbHaloMat) orbHaloMat.opacity = 0.46 + Math.sin(tt * 2.4) * 0.10;
+      /* 太空上升/环绕时站体模型在亮点位置现身:亮核与光晕让位,
+         免得站体中心再叠一团光;离开太空视角即恢复常态亮点 */
+      var ptOn = !MARS.depotShow;
+      if (orbCore && orbCore.visible !== ptOn) orbCore.visible = ptOn;
+      if (orbHalo && orbHalo.visible !== ptOn) orbHalo.visible = ptOn;
       /* 精细站体可见性:只在导览特写(MARS.depotCloseup)或太空
        * 上升/抵达(MARS.depotShow)时出现,其余时间隐藏 */
       var dShow = !!(MARS.depotShow || MARS.depotCloseup);
       if (depot.visible !== dShow) depot.visible = dShow;
-      /* 在轨设施慢旋/浮动(视锥活动门:视野外 / 80 m 外冻结;
-       * 特写 / 太空视角豁免,免得飞过去时站体是停的) */
-      if (!MARS.actorGate || MARS.actorGate('depot', depot.position, 12, 80) || MARS.venusCloseup || dShow) {
+      if (MARS.depotShow) {
+        /* 太空视角:站体钉在轨道亮点的实时位置,随它一起在轨运
+           行;DEPOT 低空集结位只属于导览特写,不再是站体常驻点 */
+        depot.position.copy(orbPoint.position);
         depot.rotation.y += dt * 0.03;
-        depot.position.y = DEPOT.y + Math.sin(tt * 0.24) * 0.6;
+      } else if (!MARS.actorGate || MARS.actorGate('depot', depot.position, 12, 80) || MARS.venusCloseup || dShow) {
+        /* 特写集结位慢旋/浮动(视锥活动门:视野外 / 80 m 外冻结;
+         * 特写豁免,免得飞过去时站体是停的)。整位写回 DEPOT,
+         * 免得太空视角结束后站体还留在轨道坐标上 */
+        depot.rotation.y += dt * 0.03;
+        depot.position.set(DEPOT.x, DEPOT.y + Math.sin(tt * 0.24) * 0.6, DEPOT.z);
       }
       if (venusMesh) venusMesh.rotation.y += dt * 0.004;
       if (venusBallCU) venusBallCU.rotation.y += dt * 0.004;
