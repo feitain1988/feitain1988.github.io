@@ -225,8 +225,6 @@
       return !!MARS.hitObstacle(x, z, 0.35, { kind: 'person' });
     }
 
-    var fpvBtn = document.getElementById('fpvBtn');
-
     function enterFPV() {
       if (intro) endIntro(true);
       if (state.mode !== 'explore' || fpv.on) return;
@@ -243,7 +241,6 @@
       fpv.on = true;
       viewMode = 'fpv'; syncViewBar();
       document.body.classList.add('fpv');
-      if (fpvBtn) fpvBtn.textContent = '↩ 退出漫步 (V)';
       MARS.ui.showTip('🚶 第一人称:WASD 移动 · Shift 疾跑 · 鼠标转头 · ESC/V 退出', 4000);
       if (dom.requestPointerLock) {
         try { dom.requestPointerLock(); } catch (e) { /* 拖拽模式兜底 */ }
@@ -253,7 +250,6 @@
       if (!fpv.on) return;
       fpv.on = false;
       document.body.classList.remove('fpv');
-      if (fpvBtn) fpvBtn.textContent = '👁 第一人称漫步';
       if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock();
       // 环绕相机从头顶接管,看向前方
       var s = Math.sin(fpv.yaw), c = Math.cos(fpv.yaw);
@@ -295,7 +291,6 @@
       }
     });
     window.addEventListener('keyup', function (e) { fpv.keys[e.code] = false; });
-    if (fpvBtn) fpvBtn.addEventListener('click', function () { fpv.on ? exitFPV() : enterFPV(); });
     document.addEventListener('pointerlockchange', function () {
       if (!document.pointerLockElement && fpv.on) exitFPV();
     });
@@ -500,6 +495,7 @@
       }
       spaceMode = true;
       MARS.depotShow = true;   // 上升全程:站体模型在轨道亮点处现身,飞向它、看着它由小变大(常态它只是轨道上的一颗亮点)
+      if (world.marsBall) world.marsBall.visible = true;   // 太空俯瞰全程:火星球体显示(它平时只在着陆轨道段出现,不打开就是绕着一颗看不见的球转)
       if (MARS.depotOrbitPos) SPACE_STATION.copy(MARS.depotOrbitPos);   // 目的地 = 亮点此刻的在轨位置
       viewMode = 'space'; syncViewBar();
       var dest = stationViewPos(new THREE.Vector3());
@@ -558,6 +554,7 @@
       spaceFlight = null;
       spaceMode = false;
       MARS.depotShow = false;   // 回到地面:集结站体重新隐藏,天上只剩轨道亮点
+      if (world.marsBall) world.marsBall.visible = false;   // 回到地面:火星球体重新隐藏(与着陆交接后的常态一致)
       if (spaceAltEl) spaceAltEl.classList.remove('on');
       if (home) {
         ctrl.minPhi = home.minPhi; ctrl.maxPhi = home.maxPhi;
@@ -625,6 +622,7 @@
       spaceFlight = null;
       spaceMode = false;
       MARS.depotShow = false;
+      if (world.marsBall) world.marsBall.visible = false;   // 瞬切离开太空视角:火星球体同样收起
       SPACE_HOME = null;
       if (spaceAltEl) spaceAltEl.classList.remove('on');
       if (CTRL_SAVE) {
@@ -951,6 +949,12 @@
       syncControlFromCamera();
       intro = null;
       document.body.classList.remove('intro');   // 运镜结束,showTip 总闸打开(其后的操作提示正常弹)
+      /* 迎宾时刻:镜头已拉近到指令长面前(自然飞抵与点击跳过同路,
+       * 跳过也是瞬间切到迎宾特写)—— 指令长开口欢迎:预录语音由
+       * sound.js 播放(只播一次、跟随环境声开关),头顶气泡同步
+       * 显示同一句台词,时长盖住 5.8 s 语音 */
+      if (MARS.sound && MARS.sound.playWelcome) MARS.sound.playWelcome();
+      if (MARS.ui && MARS.ui.sayLine) MARS.ui.sayLine('astro3', '👨‍🚀 指令长', '欢迎我尊贵的朋友们来到五月花号火星基地', 6600);
     }
     function updateIntro(dt) {
       intro.t += dt;
@@ -961,7 +965,7 @@
       camera.lookAt(_introLook);
       if (u >= 1) {
         endIntro(false);
-        MARS.ui.showTip('🖱 拖拽旋转 · 滚轮缩放 · 点击设施 · 右下角可切第一人称漫步', 10000);
+        MARS.ui.showTip('🖱 拖拽旋转 · 滚轮缩放 · 点击设施 · 左侧视角栏可切换视角', 10000);
       }
     }
 
@@ -997,14 +1001,6 @@
       btn.addEventListener('pointerdown', onToggle);
       btn.addEventListener('click', onToggle);
     });
-    // 重播着陆:保留其余参数、把 skip 设为 0 后重新加载,从头播放星舰着陆开场
-    var replayBtn = document.getElementById('replayBtn');
-    if (replayBtn) replayBtn.addEventListener('click', function () {
-      var rq = new URLSearchParams(location.search);
-      rq.set('skip', '0');
-      location.search = rq.toString();
-    });
-
     /* ---------------- 状态机 ---------------- */
     var errors = [];
     window.addEventListener('error', function (e) {
@@ -1024,11 +1020,11 @@
         var goParam = QS.get('goto');
         if (goParam && MARS.goTo) {
           MARS.goTo(goParam);
-          MARS.ui.showTip('🖱 拖拽旋转 · 滚轮缩放 · 点击设施 · 右下角可切第一人称漫步', 10000);
+          MARS.ui.showTip('🖱 拖拽旋转 · 滚轮缩放 · 点击设施 · 左侧视角栏可切换视角', 10000);
         } else if (QS.get('intro') !== '0' && startIntro()) {
           /* 开场运镜进行中;结束时自动提示操作技巧 */
         } else {
-          MARS.ui.showTip('🖱 拖拽旋转 · 滚轮缩放 · 点击设施 · 右下角可切第一人称漫步', 10000);
+          MARS.ui.showTip('🖱 拖拽旋转 · 滚轮缩放 · 点击设施 · 左侧视角栏可切换视角', 10000);
         }
         /* 调试:?cam=x,y,z&look=x,y,z 直接钉机位(近景截图/验收用;不受环绕 minR 限制,与 goto 同用时后设覆盖) */
         var qs = QS;

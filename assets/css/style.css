@@ -346,8 +346,8 @@ body.explore #minimap { opacity: 1; transform: none; pointer-events: auto; trans
   background: linear-gradient(180deg, #10202a, #0a141a);
 }
 #minimap canvas { display: block; }
-/* 小地图图层开关 + 重播着陆:固定按钮(与 fpvBtn/soundBtn 同系,
-   叠在右下按钮列上方)。开场动画期间隐藏 —— 让入轨/下落段是
+/* 小地图图层开关:固定按钮(与 soundBtn 同系)。
+   开场动画期间隐藏 —— 让入轨/下落段是
    干净的电影画面,只留着陆 HUD 与跳过按钮;着陆交接(body.explore,
    landing onDone 时加)后淡入,点跳过着陆也走同一交接、立即出现。
    不放进 #minimap 是沿用旧结构,显隐与小地图同绑 body.explore。 */
@@ -368,7 +368,6 @@ body.explore .layerBtn {
 }
 #btnGridLayer { bottom: 160px; }
 #btnPipeLayer { bottom: 112px; }
-#replayBtn { bottom: 208px; }
 .layerBtn:hover { border-color: #74d0ee; color: #fff; }
 .layerBtn.on { color: #ffd98a; border-color: #ffb03a; background: #2a1f0de6; }
 body.cinema-on .layerBtn { opacity: 0 !important; pointer-events: none; }
@@ -482,41 +481,28 @@ body.cinema-on #minimap { opacity: 0 !important; pointer-events: none; }
 .tour li p { margin: 2px 0 0; font-size: 11.5px; color: var(--dim); }
 .tour li span { font-family: var(--mono); font-size: 10px; color: var(--accent); letter-spacing: .15em; }
 
-/* ---------------- 第一人称漫游 UI ---------------- */
-#fpvBtn {
+/* ---------------- 第一人称漫游 UI ----------------
+   漫游入口:左侧视角栏「漫游」/ 快捷键 V(右下角不再单设按钮) */
+
+/* 环境声开关(js/sound.js 驱动) */
+#soundBtn {
   position: fixed; right: 16px; bottom: 16px; z-index: 19;
   font-family: var(--mono); font-size: 12px; letter-spacing: .12em;
   color: #bfe8ff; cursor: pointer;
   background: #0a141ae6;
   border: 1px solid #2a4a5a; border-radius: 3px;
-  padding: 10px 14px;
-  /* 常驻可见:不再等 body.explore(着陆结束)才淡入 —— 触屏无 hover,
-     opacity 0 期间按钮等于不存在,审计与真机都够不着 */
-  opacity: 1; pointer-events: auto;
-  transition: opacity .6s, border-color .2s, color .2s;
-}
-#fpvBtn:hover { border-color: #74d0ee; color: #fff; }
-body.fpv #fpvBtn { color: #8ff0a4; border-color: #3a7a4a; }
-
-/* 环境声开关(与第一人称按钮同系,叠在其上方;js/sound.js 驱动) */
-#soundBtn {
-  position: fixed; right: 16px; bottom: 64px; z-index: 19;
-  font-family: var(--mono); font-size: 12px; letter-spacing: .12em;
-  color: #bfe8ff; cursor: pointer;
-  background: #0a141ae6;
-  border: 1px solid #2a4a5a; border-radius: 3px;
   padding: 10px 14px; min-height: 38px;
-  opacity: 1; pointer-events: auto;   /* 与 fpvBtn 同:常驻可见 */
+  opacity: 1; pointer-events: auto;   /* 常驻可见 */
   transition: opacity .6s, border-color .2s, color .2s;
 }
 #soundBtn:hover { border-color: #74d0ee; color: #fff; }
 #soundBtn.on { color: #ffd9a0; border-color: #8a5a2a; }
 body.cinema-on #soundBtn { opacity: 0 !important; pointer-events: none; }
 
-/* 桌面:电网 / 管网 / 环境声从右下竖列移到左下角 —— 紧挨小地图右侧
+/* 桌面:电网 / 管网 / 环境声在左下角 —— 紧挨小地图右侧
    (小地图占左 16..212px)横排成纯图标方钮,开关高亮 .on 与
    aria-pressed 仍由 js 驱动不变。摇杆在小地图上方(底 196px 起),
-   与横排(底 16px、高 48px)不相交;重播着陆 / 第一人称漫步仍留右下角 */
+   与横排(底 16px、高 48px)不相交;右下角不再放任何按钮 */
 #btnGridLayer { left: 228px; right: auto; bottom: 16px; }
 #btnPipeLayer { left: 284px; right: auto; bottom: 16px; }
 #soundBtn { left: 340px; right: auto; bottom: 16px; }
@@ -530,7 +516,7 @@ body.cinema-on #soundBtn { opacity: 0 !important; pointer-events: none; }
    原样按钮),交接(body.explore)后才归位到小地图右侧的图标横排 */
 @media (min-width: 641px) {
   body:not(.explore) #soundBtn {
-    left: auto; right: 16px; bottom: 64px;
+    left: auto; right: 16px; bottom: 16px;
     width: auto; height: auto; min-width: 0; min-height: 38px;
     padding: 10px 14px; font-size: 12px;
   }
@@ -588,24 +574,24 @@ body.fpv #minimap { opacity: 1; }
    帧一起合成,依次延迟 0.08–0.32s 淡入,把着陆交接帧的绘制摊开 */
 body.explore #viewBar { display: flex; animation: uiIn .7s ease both; animation-delay: .08s; }
 @keyframes uiIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+/* 桌面与手机一致:纯图标按钮,不显示文字与快捷键数字;
+   视角名保留在按钮的 aria-label / title 上(悬停可见) */
 #viewBar button {
   font-family: var(--mono); font-size: 12px; letter-spacing: .08em;
   color: #bfe8ff; background: transparent; cursor: pointer;
   border: 1px solid transparent; border-radius: 3px;
-  padding: 9px 11px; min-height: 42px; white-space: nowrap;
+  width: 48px; height: 48px; min-height: 48px; padding: 0;
+  display: flex; align-items: center; justify-content: center;
   transition: border-color .2s, color .2s, background .2s;
 }
+#viewBar .vb-tx, #viewBar kbd { display: none; }
+#viewBar .vb-ic { font-size: 24px; line-height: 1; }
 /* hover 只给有真实悬停能力的设备(鼠标/触控板):触屏上点按后 :hover 会
    粘住不消失,没被选中的按钮会一直带蓝边框,看起来像和 .on 同时被选中 */
 @media (hover: hover) and (pointer: fine) {
   #viewBar button:hover { border-color: #74d0ee; color: #fff; }
 }
 #viewBar button.on { color: #ffd98a; border-color: #ffb03a; background: #2a1f0de6; }
-#viewBar kbd {
-  font-family: var(--mono); font-size: 9px; opacity: .55;
-  border: 1px solid #ffffff38; border-radius: 2px; padding: 0 3px; margin-left: 2px;
-}
-@media (pointer: coarse) { #viewBar kbd { display: none; } }
 @media (max-width: 640px) { #spaceAlt { top: auto; bottom: 110px; font-size: 12px; } }
 @media (max-width: 640px) {
   /* 视角栏改左侧竖栏:五个视角自上而下竖排,垂直居中贴左;
@@ -714,8 +700,6 @@ body.cinema-on #possessBar, body.cinema-on #possessTip { opacity: 0 !important; 
      摇杆底边抬到 186px+安全区,与小地图顶边留 13px 空隙,不再压住它 */
   #joystick { left: 16px; bottom: calc(186px + env(safe-area-inset-bottom)); width: 108px; height: 108px; }
 }
-body.cinema-on #fpvBtn { opacity: 0 !important; pointer-events: none; }
-
 /* ---------------- 火星时间面板(martiantime.js 驱动)---------------- */
 #marsClock {
   position: fixed; right: 16px; top: 16px; z-index: 18;
@@ -789,9 +773,7 @@ body.explore #marsClock {
 
 /* ---------------- 移动端综合(小屏布局/触控目标/安全区)---------------- */
 @media (max-width: 640px) {
-  /* 右下竖列取消:重播着陆、第一人称漫步在手机端隐藏 —— 漫步入口与
-     左侧竖栏的「漫游」重合(退出漫步同样点竖栏切回环绕),重播着陆桌面端保留 */
-  #replayBtn, #fpvBtn { display: none; }
+  /* 右下角不放任何按钮:漫步入口在左侧竖栏「漫游」 */
   /* 电网 / 管网 / 环境声与小地图融合:三个纯图标钮竖排贴在小地图右侧,
      与小地图同底边、同背景同边框色,列高 = 小地图视觉高 ≈152.3px
      (每钮 51.5px、接缝重叠 1px 让边框合并),上下边缘与小地图对齐,

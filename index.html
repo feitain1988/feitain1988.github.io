@@ -114,15 +114,12 @@
   <button type="button" data-act="close">✕ 关闭</button>
 </div>
 
-<!-- 第一人称漫游 UI -->
-<button id="fpvBtn" type="button" title="快捷键 V">👁 第一人称漫步</button>
+<!-- 第一人称漫游 UI(入口:左侧视角栏「漫游」/ 快捷键 V) -->
 <!-- 环境声开关(WebAudio 程序化合成,默认开启;首次手势后自动解锁出声;js/sound.js 驱动) -->
-<button id="soundBtn" class="on" type="button" aria-pressed="true" aria-label="环境声开关" title="火星风声 / 室内底噪 / 着陆声">🔊<span class="btn-label"> 环境声:开</span></button>
-<!-- 小地图图层开关(常驻可见,与 fpvBtn 同系;js/main.js 驱动,图层画在左下小地图上) -->
+<button id="soundBtn" class="on" type="button" aria-pressed="true" aria-label="环境声开关" title="火星风声 / 着陆声 / 无人机巡逻声 / 脚步声">🔊<span class="btn-label"> 环境声:开</span></button>
+<!-- 小地图图层开关(常驻可见;js/main.js 驱动,图层画在左下小地图上) -->
 <button id="btnGridLayer" class="layerBtn" type="button" aria-pressed="false" aria-label="电网图层开关" title="在小地图上显示地下电网走向与配电节点">⚡<span class="btn-label"> 电网</span></button>
 <button id="btnPipeLayer" class="layerBtn" type="button" aria-pressed="false" aria-label="管网图层开关" title="在小地图上显示水/气管网走向">💧<span class="btn-label"> 管网</span></button>
-<!-- 重播着陆:以 ?skip=0 重新加载,从头播放星舰着陆开场(js/main.js 驱动) -->
-<button id="replayBtn" class="layerBtn" type="button" title="从头重播星舰着陆开场动画">🚀 重播着陆</button>
 <div id="crosshair" aria-hidden="true"></div>
 <div id="fpvTip"><span class="tip-keys">WASD 移动 · Shift 疾跑 · 移动鼠标转头 · ESC / V 退出</span><span class="tip-touch">(手机:左下摇杆走路 · 拖动画面转头)</span></div>
 <!-- 手机 FPV 虚拟摇杆(仅第一人称 + 触屏时显示;js/main.js 驱动) -->

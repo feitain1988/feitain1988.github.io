@@ -180,7 +180,10 @@
 
     /* ---------- 遥测数字 ---------- */
     var hudState = { alt: 250000, vel: 5400, fuel: 100, arm: '待命', load: 0 };
-    var hudTimer = 1;   // HUD 数字节流计时(初值让首帧立即写入),见 L.update
+    /* 高度基准(全程统一):舰体原点 = 发动机平面,seatPos = 落座时
+     * 原点在台座承力环上的高度 —— alt = 渲染 Y − seatPos.y 即
+     * 「舰底高出落座位多少米」,落座归零、含台座高、不含舰体中心
+     * 偏移。PH2 起每帧直接取星舰实际渲染 Y,不另起时间曲线。 */
     function fmt(n, unit) {
       if (unit === 'km') return (n / 1000).toFixed(0) + ' <small>km</small>';
       return n.toFixed(0) + ' <small>m</small>';
@@ -441,7 +444,11 @@
         );
         camera.lookAt(ship.group.position);
         shakePower = MARS.smoothstep(5.2, 6.0, t) * (1 - MARS.smoothstep(8.2, 8.8, t));
-        hudState.alt = MARS.lerp(40000, 8000, u2);
+        /* 高度按本帧实际渲染 Y 仿射映射:舰 Y 走 easeOutCubic,
+         * 高度便是同一条曲线、同一时刻到达(旧版用 smoothstep 的
+         * u2 独立插值,与舰体 Y 的 easeOutCubic 对不上,数字滞后于
+         * 画面)。下限 250 − seatPos.y 与 PH3 的统一基准衔接。 */
+        hudState.alt = (250 - seatPos.y) + (ship.group.position.y - 250) / 630 * (40000 - 250 + seatPos.y);
         hudState.vel = MARS.lerp(3900, 900, u2);
         hudState.fuel = MARS.lerp(86, 72, u2);
         hudState.arm = '待命';
@@ -530,7 +537,7 @@
         );
         camera.lookAt(camTarget);
         shakePower = MARS.smoothstep(9.0, 10.2, t) * 0.25 * (1 - MARS.smoothstep(T.captureStart - 1.2, T.captureStart - 0.2, t));
-        hudState.alt = MARS.lerp(8000, hoverPos.y - seatPos.y, u3);
+        hudState.alt = ship.group.position.y - seatPos.y;   // 直接取本帧渲染 Y:下降段与舰体同一条 easeInOutQuad 曲线,横移段 Y 不变、高度便不变(旧版用整段 smoothstep 独立插值,横移时舰已悬停数字却还在往下掉)
         hudState.vel = MARS.lerp(210, 0, u3);
         hudState.fuel = MARS.lerp(72, 22, u3);
         hudState.arm = t < 11.8 ? '张开中' : '张开待命';
@@ -672,18 +679,16 @@
       document.body.classList.toggle('shaking', shakePower > 0.12 && shakePower < 0.3);
       document.body.classList.toggle('shaking-hard', shakePower >= 0.3);
 
-      /* ---- HUD 数字(5 Hz 节流:每 0.2s 最多写一次 DOM,值与格式不变) ---- */
-      hudTimer += dt;
-      if (hudTimer >= 0.2) {
-        hudTimer = 0;
-        altEl.innerHTML = hudState.alt >= 100000 ? fmt(hudState.alt, 'km') : fmt(hudState.alt, 'm');
-        velEl.innerHTML = hudState.vel >= 1000
-          ? (hudState.vel / 1000).toFixed(1) + ' <small>km/s</small>'
-          : hudState.vel.toFixed(0) + ' <small>m/s</small>';
-        fuelEl.textContent = Math.max(10, Math.round(hudState.fuel)) + '%';
-        if (armEl) armEl.textContent = hudState.arm;
-        if (loadEl) loadEl.innerHTML = Math.max(0, hudState.load) + ' <small>t</small>';
-      }
+      /* ---- HUD 数字:每帧写入(旧版 5 Hz 节流,数字每 0.2 s 才跳
+       * 一次,平滑飞行的舰配上台阶状数字,看着就是不同步;五个小
+       * 元素的文本写入逐帧做开销可忽略) ---- */
+      altEl.innerHTML = hudState.alt >= 100000 ? fmt(hudState.alt, 'km') : fmt(hudState.alt, 'm');
+      velEl.innerHTML = hudState.vel >= 1000
+        ? (hudState.vel / 1000).toFixed(1) + ' <small>km/s</small>'
+        : hudState.vel.toFixed(0) + ' <small>m/s</small>';
+      fuelEl.textContent = Math.max(10, Math.round(hudState.fuel)) + '%';
+      if (armEl) armEl.textContent = hudState.arm;
+      if (loadEl) loadEl.innerHTML = Math.max(0, hudState.load) + ' <small>t</small>';
 
       /* 着陆声:把本帧的油门/等离子/速度喂给 sound.js(与画面同源) */
       sndFrame();

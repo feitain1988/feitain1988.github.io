@@ -53,6 +53,22 @@
         ui._speech = { obj: obj, topOff: topOff, until: performance.now() + 4600 };
         ui.speech.classList.add('on');
       };
+      /* 指定台词气泡(不走随机抽句):与 say 同一套投影跟随,
+       * 供开场迎宾语音同步显示同一句台词用,ms 为显示时长 */
+      ui.sayLine = function (station, label, line, ms) {
+        if (!line || !ui.speech) return;
+        ui.speechWho.textContent = (label || '').replace(/^[^\s]+\s/, '');
+        ui.speechText.textContent = '「' + line + '」';
+        var obj = null, key = CREW_OBJ[station];
+        if (key && MARS.creatures) obj = MARS.creatures[key];
+        var topOff = 1.9;
+        if (obj) {
+          var bb = new THREE.Box3().setFromObject(obj);
+          if (isFinite(bb.max.y)) topOff = bb.max.y - obj.position.y + 0.22;
+        }
+        ui._speech = { obj: obj, topOff: topOff, until: performance.now() + (ms || 4600) };
+        ui.speech.classList.add('on');
+      };
       setInterval(function () {
         var sp = ui._speech;
         if (!sp) return;
