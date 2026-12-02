@@ -67,15 +67,22 @@
       tvGroup.position.set(HX - 6.55, F + 1.45, HZ);
       tvGroup.rotation.y = Math.PI / 2;
       group.add(tvGroup);
-      /* 曲面屏(2026-12 改):平面几何沿水平方向弯成圆弧(曲率半径 4m,
-         中央凹进、两侧边缘朝观众探出,即屏幕向内弯),尺寸/位置与原平面屏一致。
+      /* 曲面屏(2026-12 改):平面几何沿水平方向弯成圆弧,中央凹进、
+         两侧边缘朝观众探出,即屏幕向内弯。
          【修复】原边框盒的宽/深参数与 tvGroup 的 90° 旋转不匹配,实际生成了一块
          沿东西向的薄板:横穿屏幕中线、顶端还高出屏幕 0.76m —— 就是电视顶上
-         「卡着的东西」;现边框与屏幕同为曲面片,居中对齐,不再有凸出物 */
+         「卡着的东西」;现边框与屏幕同为曲面片,居中对齐,不再有凸出物
+         【放大 2026-12-02】用户嫌小:线性尺寸翻倍 —— 屏 2.3×1.32 → 4.6×2.64
+         (对角线 5.30 m ≈ 209 寸,远超 120 寸),框 2.5×1.5 → 5.0×3.0;
+         曲率半径同步翻倍 4 → 8 m,弯曲张角不变(等比放大不变形);
+         tvGroup 位置/朝向不动。验算:框顶 F+2.95 < 电视墙板顶 F+3.4;
+         框宽 5.0 在墙板 64° 弧面内(张角约 42°);框缘距穹心约 7.0 <
+         墙面半径 7.3,不穿墙;屏缘最前突到 HX-6.10,与沙发(HX-3.4)
+         之间留 2.2 m,不挡走道与门 */
       function bendGeo(w, h) {
-        var geo = new THREE.PlaneGeometry(w, h, 32, 1);
+        var geo = new THREE.PlaneGeometry(w, h, 48, 1);
         var pos = geo.attributes.position;
-        var RC = 4.0;
+        var RC = 8.0;
         for (var vi = 0; vi < pos.count; vi++) {
           var vx = pos.getX(vi);
           pos.setZ(vi, RC - Math.sqrt(RC * RC - vx * vx));
@@ -83,7 +90,7 @@
         geo.computeVertexNormals();
         return geo;
       }
-      var tvFrame = new THREE.Mesh(bendGeo(2.5, 1.5),
+      var tvFrame = new THREE.Mesh(bendGeo(5.0, 3.0),
         MARS.matLambert(T.metalDark, { side: THREE.DoubleSide }));
       tvFrame.position.set(0, 0, 0.02);
       tvGroup.add(tvFrame);
@@ -95,7 +102,7 @@
       tvTex.magFilter = THREE.NearestFilter;
       tvTex.colorSpace = THREE.SRGBColorSpace;
       var tvScreen = new THREE.Mesh(
-        bendGeo(2.3, 1.32),
+        bendGeo(4.6, 2.64),
         new THREE.MeshBasicMaterial({ map: tvTex })
       );
       tvScreen.position.set(0, 0, 0.11);

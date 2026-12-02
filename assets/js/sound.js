@@ -106,7 +106,8 @@
   var dineBus = null;         // 餐厅细节(滋滋/餐具)
   var greenBus = null;        // 温室水雾
   var atmoBus = null;         // 大气层总线:风声/餐厅/温室/无人机都经它再进 master;增益由 update 按太空模式+相机离地距离调(太空无大气→0)
-  var atmoLevel = 1;          // atmoBus 的 JS 侧平滑镜像(脚步/滚动/门声等一次性音效在触发处乘它)
+  var atmoLevel = 1;          // atmoBus 的 JS 侧平滑镜像(脚步/滚动/门声等一次性音效在触发处乘它);update 里对目标做吸附,太空时精确为 0 而非渐近小值
+  var atmoTargetCur = 1;      // 最近一帧的大气层门控目标(调试探针 MARS.sound.debug 读)
 
   /* ---- 着陆合成 ---- */
   var engGain = null, roarGain = null, roarBP = null;
@@ -179,7 +180,12 @@
     windBus.connect(atmoBus);
     (function buildWind() {
       var windGain = ctx.createGain();
-      windGain.gain.value = 0.85;
+      /* 【混音平衡 2026-12-02】风声只做底噪:0.85 → 0.34(约 −8 dB)。
+       * 此前风声与发动机同为 0.85 名义增益,风声录音本身响度又高,
+       * 着陆时把发动机盖住了;现风声退为 subtle 背景,着陆时发动
+       * 机(见 landingFrame,全油门 1.6)比风声高约 13 dB 稳居主角。
+       * 真实录音与合成回退共用这一级增益,两条链一起变小 */
+      windGain.gain.value = 0.34;
       windGain.connect(windBus);
       loadBuffer('assets/audio/mars-wind.mp3', function (buf) {
         if (!buf) { buildSynthWind(windGain); return; }
@@ -626,8 +632,14 @@
     var vel = st.vel || 0;
     /* 发动机(真实录音):增益随油门走,捕获后 thrust=0 自动停;
      * playbackRate 随油门微调转速感(0.92–1.10),回退合成时
-     * 同一 engGain 也驱动合成链,行为一致 */
-    ramp(engGain.gain, Math.pow(th, 1.25) * 0.85, 0.09);
+     * 同一 engGain 也驱动合成链,行为一致。
+     * 【混音平衡 2026-12-02】全油门增益 0.85 → 1.6(约 +5.5 dB):
+     * 入轨段(th≈0.45)约 0.59、着陆悬停/捕获段(th≈1)达 1.6,
+     * 经 master 0.17 后到输出约 0.10 / 0.27,明显盖过已降为底噪
+     * 的风声(0.34×0.17≈0.06);与再入呼啸(≤0.42×0.17≈0.07)、
+     * 液压(≤0.06×0.17≈0.01)同时满格时总峰值仍 <0.36,离削波
+     * 有充足余量,不会破音 */
+    ramp(engGain.gain, Math.pow(th, 1.25) * 1.6, 0.09);
     if (engineSrc) ramp(engineSrc.playbackRate, 0.92 + th * 0.18, 0.12);
     if (roarGain) ramp(roarGain.gain, 0, 0.09);
     if (roarBP) ramp(roarBP.frequency, 340 + th * 560, 0.1);
@@ -778,7 +790,14 @@
      * 地面渐回)或相机离基地 220 m 起淡出、500 m 全灭(鸟瞰最高
      * 约 175 m 不受影响)。着陆全程豁免:landingLive 期间不动
      * (发动机声与着陆段风声维持原逻辑,指令长语音本就不走这
-     * 条链)。回地面后目标回到 1,约 1.5 s 淡入。 */
+     * 条链)。回地面后目标回到 1,约 1.5 s 淡入。
+     * [2026-12-02 复查加固] 此前只有 atmoBus 一道关:子总线
+     * (windBus 等)在太空里区域判定恒为 'out'、目标一直挂 1,
+     * 全靠 atmoBus 单点拦截;且 atmoLevel 是渐近逼近、永不精确
+     * 到 0,一次性音效乘它后仍有残值。现改为双重门控:子总线
+     * 每帧按「区域目标 × atmoTarget」设增益(与 atmoBus 串联
+     * 相乘,任一关断都全灭),atmoLevel 对目标吸附归零,关门
+     * 时间常数也比开门短(太空静默优先,回地面仍平滑淡入)。 */
     var atmoTarget = 1;
     if (!landingLive) {
       atmoTarget = 1 - MARS.clamp((cam.position.length() - 220) / 280, 0, 1);
@@ -788,22 +807,25 @@
         if (!fl || fl.phase === 'up') atmoTarget = 0;
       }
     }
+    atmoTargetCur = atmoTarget;
     atmoLevel += (atmoTarget - atmoLevel) * Math.min(1, dt * 1.4);
-    if (atmoBus) ramp(atmoBus.gain, atmoTarget, 0.6);
+    if (Math.abs(atmoTarget - atmoLevel) < 0.02) atmoLevel = atmoTarget;   // 吸附:太空里精确 0、地面精确 1,不留渐近残值
+    if (atmoBus) ramp(atmoBus.gain, atmoTarget, atmoTarget < 0.5 ? 0.25 : 0.6);   // 关门快(0.25)、开门慢(0.6)
 
     /* 场景判定 4 Hz 足够(切换本身有约 1.5 s 交叉淡化,不怕判定迟半拍) */
     zoneTick += dt;
     if (zoneTick >= 0.25 || zoneKey === undefined) {
       zoneTick = 0;
-      var z = detectZone(cam);
-      if (z !== zoneKey) {
-        zoneKey = z;
-        var inside = z !== 'out';
-        ramp(windBus.gain, inside ? 0 : 1, 0.55);
-        ramp(dineBus.gain, z === 'dine' ? 1 : 0, 0.8);
-        ramp(greenBus.gain, z === 'green' ? 1 : 0, 0.8);
-      }
+      zoneKey = detectZone(cam);
     }
+    /* 子总线双重门控(每帧):区域目标先乘大气层门控再下发 ——
+     * 地面 atmoTarget=1 时与旧行为完全一致(室外风 1 / 室内 0 /
+     * 餐厅温室只在对应穹顶内为 1);太空里 atmoTarget=0,三个子
+     * 总线与 atmoBus 同时归 0,双保险;下降回地面随 atmoTarget
+     * 回升自动恢复,不依赖 zone 变化事件触发 */
+    if (windBus) ramp(windBus.gain, zoneKey !== 'out' ? 0 : atmoTarget, 0.55);
+    if (dineBus) ramp(dineBus.gain, zoneKey === 'dine' ? atmoTarget : 0, 0.8);
+    if (greenBus) ramp(greenBus.gain, zoneKey === 'green' ? atmoTarget : 0, 0.8);
 
     /* 餐厅油锅起伏(仅合成回退链:_sizzle 只在录音加载失败时存在;
      * 真实滋滋录音在场时本段整体跳过,也不再叠合成餐具轻碰声) */
@@ -877,7 +899,9 @@
 
   /* 无人机巡逻声:跟随 MARS.drone 实时位置,45 m 内按距离衰减
    * (平方律,近了响远了轻);停靠中(沙尘暴返航)目标增益为 0。
-   * 增益走 ramp 平滑,无人机进出听距不会突跳。 */
+   * 增益走 ramp 平滑,无人机进出听距不会突跳。目标增益再乘
+   * atmoLevel:droneGain 本就挂 atmoBus(第一道关),这里是 JS
+   * 侧第二道关,太空俯瞰里双重归零。 */
   function updateDrone(cam) {
     if (!droneGain) return;
     var target = 0;
@@ -890,12 +914,22 @@
       var k = MARS.clamp(1 - d / 45, 0, 1);
       target = 0.55 * k * k;
     }
-    ramp(droneGain.gain, target, 0.3);
+    ramp(droneGain.gain, target * atmoLevel, 0.3);
   }
 
   MARS.sound = {
     toggle: toggle,
     isOn: function () { return on; },
+    /* 调试/探针用(与 spaceRef/possessRef 同例):太空静默验证时
+     * 读门控目标/镜像/两道总线的实际增益,确认太空里都归 0 */
+    debug: function () {
+      return {
+        atmoTarget: atmoTargetCur, atmoLevel: atmoLevel,
+        atmoBus: atmoBus ? atmoBus.gain.value : null,
+        windBus: windBus ? windBus.gain.value : null,
+        landingLive: landingLive
+      };
+    },
     update: update,
     landingFrame: landingFrame,
     landingEvent: landingEvent,

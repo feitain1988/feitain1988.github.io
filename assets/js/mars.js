@@ -187,7 +187,7 @@
         { x: -52, z: 50, r: 16 },       // 主着陆场(外移后)
         { x: -38, z: 56, r: 11 },       // ISRU 燃料工厂(外移后)
         { x: -72, z: 50, r: 7 },        // 助推器回收架(外移后)
-        { x: 31, z: 67, r: 14 },        // 备用着陆场(外移后)
+        { x: 31, z: 67, r: 16 },        // 备用着陆场(外移后;坪面按主台标准放大到 R13+裙边 16.2,避让半径与主台同为 16)
         { x: -24, z: 25, r: 8 },
         { x: -24, z: -57, r: 30 },  // 能源区整片(发电/储能/变电/核电)
         { x: 28, z: -56, r: 24 },   // 水系统与生命支持区整片
@@ -280,11 +280,13 @@
       for (var i = 0; i < N; i++) {
         // 全天球均匀:轨道上各个方向都有星,只有火星本体挡住的那
         // 部分没有;地面视角里下半球的星被地形/星球本体遮挡,看不见
-        // 半径 3800:星群每帧以相机为中心(world.update),半径必须
-        // 大于相机到星球表面的最大距离(太空视角拉远至 1500 m 时
-        // 约 2000 m),朝向火星的星点才会落在星球近表面之后、被
-        // 深度遮挡;旧值 600 时这批星点反而悬在星球圆盘前面,火
-        // 星看着像透明的。3800 仍在相机远裁面 6000 以内,不会被裁
+        // 基础半径 3800:星群每帧以相机为中心(world.update),并在
+        // update 里按「相机到火星球心的距离」动态放大(scale):
+        // 新版太空俯瞰相机离球心 4500–14000 m,固定 3800 时朝向
+        // 火星的星点反而落在星球近表面(球心距−1900)之前、深度
+        // 测试拦不住,盘面里透出星星=火星看着像透明的。动态半径
+        // 恒把星点推到近表面之后(球体内部/后方),由火星球的深度
+        // 写入挡住;上限钳在相机远裁面的 92%,防整群被远裁面裁掉
         var u = rng(), v = rng() * 2 - 1;
         var theta = u * Math.PI * 2, phi = Math.acos(v);
         var r = 3800;
@@ -298,7 +300,8 @@
       g.setAttribute('size', new THREE.BufferAttribute(sz, 1));
       var m = new THREE.PointsMaterial({
         color: 0xe8ecff, size: 1.5, sizeAttenuation: false,
-        transparent: true, opacity: 0.75, fog: false, depthWrite: false
+        transparent: true, opacity: 0.75, fog: false,
+        depthWrite: false, depthTest: true   // 必须开深度测试:靠火星球/地形先写入的深度把身后的星挡掉(自身不写深度,免得星点互相遮挡)
       });
       var stars = new THREE.Points(g, m);
       stars.frustumCulled = false;   // 星群每帧跟随相机(world.update),关视锥剔除防整群被误剔
@@ -479,7 +482,7 @@
     /* ================= 远景火星球（着陆动画轨道阶段用）================= */
     var marsBall = null;
     (function buildMarsBall() {
-      var m = new THREE.MeshLambertMaterial({ map: T.marsGlobe, fog: false });   // 球面必须用等距圆柱贴图,圆盘照片会裹出黑斑;fog 关:相机在数千米外,场景雾会把它整个吞成雾色
+      var m = new THREE.MeshLambertMaterial({ map: T.marsGlobe, fog: false, depthWrite: true });   // 球面必须用等距圆柱贴图,圆盘照片会裹出黑斑;fog 关:相机在数千米外,场景雾会把它整个吞成雾色;depthWrite 显式开:星空靠它写入的深度做遮挡,关掉火星立刻"透明"
       marsBall = new THREE.Mesh(new THREE.SphereGeometry(1900, 48, 32), m);
       marsBall.position.set(0, -1530, -900); // 大半沉在场景下方，从高空看是大弧面
       marsBall.visible = false;
@@ -499,7 +502,7 @@
      * 捏褶区。 */
     var planetBall = null;
     (function buildPlanetBall() {
-      var m = new THREE.MeshLambertMaterial({ map: T.marsGlobe, fog: false });
+      var m = new THREE.MeshLambertMaterial({ map: T.marsGlobe, fog: false, depthWrite: true });
       planetBall = new THREE.Mesh(new THREE.SphereGeometry(5000, 48, 24), m);
       planetBall.position.set(0, -5005, 0);
       planetBall.rotation.set(0.4, 0, 1.05);
@@ -652,7 +655,25 @@
       /* 星空跟随相机:恒星相当于无穷远,星群中心每帧对齐相机位置,
          星星永远包围观察者、铺满整个天空 —— 地面、上升途中、
          空间站旁、入轨阶段都一样,不会再缩成火星正上方的一团 */
-      if (world.stars && MARS.camera) world.stars.position.copy(MARS.camera.position);
+      if (world.stars && MARS.camera) {
+        world.stars.position.copy(MARS.camera.position);
+        /* 星群半径动态放大(遮挡修复):星点到相机的距离必须大于
+           「相机到火星近表面距离」(球心距 − 半径 1900),星点才会
+           落在火星球体内部/后方、被球体深度挡住,盘面里不透星。
+           地面/入轨近距离时 need 低于基础半径 3800,保持原样;
+           太空俯瞰(球心距 4500–14000 m)时 need 达约 3200–12700,
+           半径随之放大;上限 = 相机远裁面 × 0.92(地面 6000 /
+           太空 20000),防星点越过远裁面被整体裁掉。scale 绕星群
+           自身原点(=相机位置)缩放,点大小 sizeAttenuation=false
+           不受影响,星星疏密/大小观感不变 */
+        if (world.marsBall) {
+          var dC = MARS.camera.position.distanceTo(world.marsBall.position);
+          var need = dC - 1900 + 600;
+          var farCap = (MARS.camera.far || 6000) * 0.92;
+          var targetR = Math.max(3800, Math.min(need, farCap));
+          world.stars.scale.setScalar(targetR / 3800);
+        }
+      }
     };
 
     return world;

@@ -331,13 +331,29 @@
       var g = new THREE.Group();
       g.position.set(BACK.x, backGY, BACK.z);
       group.add(g);
-      var apron = cyl(g, mSinter, 10.5, 11.2, 0.45, 0, 0.225, 0, 26);
+      /* 【按主着陆场标准补齐 2026-12-02】此前备台是简配:坪面
+       * R10.5、台座 (2.4,1.3)、无烧蚀焦痕、导流只有板没有槽、
+       * 设备箱无盖无管线、泛光灯 2 座且无点光源、土堤 R12.2。
+       * 现与主台同一套规格:烧结坪面 R13/13.8×0.5 + 土台裙边
+       * 13.4/16.2×1.7 + 焦痕圈 R7.5 + 台座 buildMount(2.6,1.9)
+       * (承力环顶与主台同高,整箭随台座抬升至 0.5+topY)+ 导流
+       * 板/槽墙/槽底 + 设备箱(带盖)+ 推进剂管线支管 + 泛光灯塔
+       * ×3(灯头对准台心)+ 主照明点光源 + 土堤 R14.6。29 m 无臂
+       * 服务塔与整箭(助推器+星舰)保持不动 */
+      var apron = cyl(g, mSinter, 13, 13.8, 0.5, 0, 0.25, 0, 30);
       tag(apron, 'pad2', '🛬 备用着陆场');
-      var skirt2 = cyl(g, mRegolith, 10.9, 13.2, 1.6, 0, -0.55, 0, 26);
+      var skirt2 = cyl(g, mRegolith, 13.4, 16.2, 1.7, 0, -0.6, 0, 30);
       skirt2.castShadow = false;
-      var topY = buildMount(g, 2.4, 1.3, 'pad2', '🛬 备用着陆场');
+      var scorch2 = new THREE.Mesh(new THREE.CircleGeometry(7.5, 30),
+        new THREE.MeshBasicMaterial({ map: T.scorch, transparent: true, depthWrite: false }));
+      scorch2.rotation.x = -Math.PI / 2;
+      scorch2.position.y = 0.52;
+      scorch2.renderOrder = 1;
+      scorch2.raycast = function () { };
+      g.add(scorch2);
+      var topY = buildMount(g, 2.6, 1.9, 'pad2', '🛬 备用着陆场');
       var bst = buildBoosterUnit(1.9, 13);
-      bst.position.y = 0.45 + topY;
+      bst.position.y = 0.5 + topY;
       bst.traverse(function (o) { if (o.isMesh) { o.userData.station = 'pad2'; o.userData.label = '🛬 备用着陆场 · 待命助推器'; } });
       g.add(bst);
       /* 助推器顶上加一艘同制式星舰(助推器 + 星舰的整箭叠法):
@@ -346,20 +362,30 @@
       bship.position.y = 13;
       bship.traverse(function (o) { if (o.isMesh) { o.userData.station = 'pad2'; o.userData.label = '🛬 备用着陆场 · 待命星舰'; } });
       bst.add(bship);
-      /* 同制式:两侧钢制导流板 + 地面设备箱(无水冷喷淋) */
+      /* 同制式:两侧钢制导流板 + 导流槽(侧墙/烧结槽底),与主台一致 */
       [-1, 1].forEach(function (sd) {
-        var plate = bx(g, mShipDark, sd * 5.1, 0.52, 0, 5.6, 0.16, 2.3);
+        var plate = bx(g, mShipDark, sd * 5.9, 0.60, 0, 6.6, 0.18, 2.7);
         plate.rotation.z = -sd * 0.30;
         tag(plate, 'pad2', '🛬 备用着陆场');
+        bx(g, mShipDark, sd * 9.3, 0.32, 0, 1.1, 0.65, 3.2, { noShadow: true });   // 导流槽侧墙
+        bx(g, mSinter, sd * 9.3, 0.06, 0, 2.6, 0.12, 3.2, { noShadow: true });     // 导流槽底(烧结面)
       });
-      bx(g, mShipDark, -8.6, 0.70, 4.5, 2.6, 1.0, 1.5);
-      [[6.5, -6], [-7, -6.5]].forEach(function (p) {
-        cyl(g, mShipDark, 0.07, 0.09, 5.6, p[0], 2.8, p[1], 8);
-        bx(g, MARS.matBasic(null, { color: 0xd8ecff }), p[0], 5.7, p[1], 0.8, 0.28, 0.28, { noShadow: true });
+      /* 地面支持设备箱(推进剂地面接口/配电)+ 管线支管到台座,与主台同位同规格 */
+      bx(g, mShipDark, -9.5, 0.85, 7.5, 3.2, 1.2, 1.8);
+      bx(g, mFrameS, -9.5, 1.55, 7.5, 3.3, 0.18, 1.9, { noShadow: true });
+      strut(g, new THREE.Vector3(-8.2, 0.7, 6.9), new THREE.Vector3(-3.4, 0.7, 1.4), 0.10, mFrameS);
+      /* 泛光灯塔 ×3(灯头对准台心)+ 主照明,与主台一致 */
+      [[7, -7.5], [-6, -8.5], [9.5, 5]].forEach(function (p) {
+        cyl(g, mShipDark, 0.07, 0.09, 6.4, p[0], 3.2, p[1], 8);
+        var head = bx(g, MARS.matBasic(null, { color: 0xd8ecff }), p[0], 6.5, p[1], 0.85, 0.3, 0.3, { noShadow: true });
+        head.lookAt(new THREE.Vector3(BACK.x, backGY + 1, BACK.z));
       });
+      var flood2 = new THREE.PointLight(0xcfe0ff, 120, 62, 1.6);
+      flood2.position.set(6, 8, -6);
+      g.add(flood2);
     })();
     buildTower(T2.x, T2.z, 29, BACK.x, BACK.z, false, 'pad2', '🛬 备用着陆场 · 捕获塔');
-    buildBerms(BACK.x, BACK.z, 12.2, backGY, Math.atan2(T2.z - BACK.z, T2.x - BACK.x));
+    buildBerms(BACK.x, BACK.z, 14.6, backGY, Math.atan2(T2.z - BACK.z, T2.x - BACK.x));
 
     /* ================= 助推器回收架 (-72,50) =================
      * 主着陆场西侧约 20 m:一枚早先返回时回收的一级助推器,竖在

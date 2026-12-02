@@ -203,7 +203,7 @@
       var tw1 = PC(-43.5, 47);
       g.fillStyle = '#8fd8f0'; g.fillRect(tw1[0] - 1.6, tw1[1] - 1.6, 3.2, 3.2);
       var bp2 = PC(31, 67);
-      g.beginPath(); g.arc(bp2[0], bp2[1], bp2[2] ? 5 : 10.5 * sc, 0, Math.PI * 2);
+      g.beginPath(); g.arc(bp2[0], bp2[1], bp2[2] ? 6 : 13 * sc, 0, Math.PI * 2);   // 备台坪面已按主台标准放大到 R13(原 R10.5),圈径与主台一致
       g.fillStyle = '#4a4238cc'; g.fill();
       g.strokeStyle = '#ffb36b'; g.lineWidth = 1.2; g.stroke();
       g.fillStyle = '#d8dce2'; g.fillRect(bp2[0] - 2, bp2[1] - 2, 4, 4);

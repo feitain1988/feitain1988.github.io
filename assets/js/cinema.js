@@ -61,21 +61,32 @@
       group.add(box(mFrameDark, 0, F + 4.9, SCREEN_Z + 0.2, 10.0, 0.35, 0.9));
     })();
 
-    /* ================= 银幕 ================= */
+    /* ================= 银幕 =================
+     * 【放大 2026-12-02】用户嫌小:银幕放大到占满北弧前墙 —— 前墙
+     * 立面由两侧柱(±4.9)与顶部格栅(底沿 F+4.9)围成,墙板高 4.6。
+     * 新银幕 9.4×4.3:左右缘 ±4.7 与侧柱内缘(±4.65)齐平、由侧柱
+     * 当天然边框;竖向 F+0.25…F+4.55(下沿藏在舞台后,实际可见
+     * F+0.87…F+4.55),顶沿距格栅留 0.35、距墙顶留 0.05。幕面 z
+     * 不动(SCREEN_Z+0.34):幕角平面距 sqrt(4.7²+7.01²)=8.44 <
+     * 穹壳 R8.5 不穿玻璃;幕面在弧形墙板之前(墙面在 x=±4.7 处
+     * 的 z 已退到幕后 0.6+),不穿墙。背板同步放大 9.8×4.6。
+     * 画布 256×144 → 320×144:与新幕面宽高比(2.19)基本一致,
+     * 海报/字幕不变形(drawScreen 的 W 同步改 320,海报火星球
+     * 等绝对坐标元素 x +64 保持原构图位置)。 */
     var screenMesh;
     (function buildScreen() {
-      group.add(box(MARS.matLambert(null, { color: 0x0a0a0c }), 0, F + 1.35, SCREEN_Z + 0.1, 9.0, 3.9, 0.45));
+      group.add(box(MARS.matLambert(null, { color: 0x0a0a0c }), 0, F + 0.2, SCREEN_Z + 0.1, 9.8, 4.6, 0.45));
       var cv = document.createElement('canvas');
-      cv.width = 256; cv.height = 144;
+      cv.width = 320; cv.height = 144;
       var ctx = cv.getContext('2d');
       var tex = new THREE.CanvasTexture(cv);
       tex.magFilter = THREE.NearestFilter;
       tex.colorSpace = THREE.SRGBColorSpace;
       screenMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(8.6, 3.6),
+        new THREE.PlaneGeometry(9.4, 4.3),
         new THREE.MeshBasicMaterial({ map: tex })
       );
-      screenMesh.position.set(0, F + 1.35, SCREEN_Z + 0.34);
+      screenMesh.position.set(0, F + 2.4, SCREEN_Z + 0.34);
       group.add(screenMesh);
       tag(screenMesh);
       cinema.screen = { ctx: ctx, tex: tex, canvas: cv };
@@ -109,8 +120,8 @@
       var mSeatDark = MARS.matLambert(null, { color: 0x703038 });
       var ROWS = [
         { z: -40.2, h: 0 },    // 前排(离幕近)【修复:影院穹顶南移 (0,-27)→(0,-36) 时座排/放映亭/壁灯/红毯漏改,曾整体留在旧址、后排与壁灯已出穹顶密封罩;现统一 -9 南移】
-        { z: -38.2, h: 0.3 },
-        { z: -36.2, h: 0.6 }
+        { z: -38.2, h: 0.45 },   // 【阶梯坡度 2026-12-02】原每排只抬 0.3,看着仍是平地排排坐;改为真实影院式累进抬高:中排 +0.45、后排 +0.95(平台顶 F+0.12 / F+0.57 / F+1.07),前低后高成明确坡面,后排视线越过前排头顶。座位数量(3×5)/朝向(向北)/排距(2.0)不变,只改高度;后排靠背顶 F+1.98,仍在放映光束(F+4.9)与穹顶之下,不挡光束、不挡南门走道
+        { z: -36.2, h: 0.95 }
       ];
       ROWS.forEach(function (row) {
         group.add(box(MARS.matLambert(T.metalDark), 0, F, row.z, 9.2, row.h + 0.12, 1.7, false));
@@ -150,7 +161,7 @@
 
     /* ================= 银幕画面动态绘制 ================= */
     function drawScreen(t) {
-      var g = cinema.screen.ctx, W = 256, H = 144;
+      var g = cinema.screen.ctx, W = 320, H = 144;
       if (!MARS.cinemaState.playing) {
         var grad = g.createLinearGradient(0, 0, 0, H);
         grad.addColorStop(0, '#101a30'); grad.addColorStop(1, '#2a1420');
@@ -163,9 +174,9 @@
         }
         g.globalAlpha = 1;
         g.fillStyle = '#c0582e';
-        g.beginPath(); g.arc(208, 96, 34, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(272, 96, 34, 0, Math.PI * 2); g.fill();
         g.fillStyle = '#a84828';
-        g.fillRect(186, 88, 44, 8); g.fillRect(198, 106, 30, 6);
+        g.fillRect(250, 88, 44, 8); g.fillRect(262, 106, 30, 6);
         g.fillStyle = '#8fd8f0';
         g.font = 'bold 24px Consolas, monospace';
         g.textAlign = 'center';
