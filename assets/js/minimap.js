@@ -104,16 +104,22 @@
       }
 
       function P(x, z) { return [cx + x * sc, cy + z * sc]; }
+      /* 图外设施点钳制(与 POI 层同规则):点位超出画布时沿其方位
+       * 钳到边缘圈(半径 86),返回 [x, y, 是否被钳制] —— 发射复合
+       * 体外移到西北后已在默认 ±40 视野之外,不钳制就整个画到画布
+       * 外看不见;切到 ±80 图层视野内时坐标回落图内,自动按真实
+       * 位置绘制(clamped=false)。 */
+      function PC(x, z) {
+        var p = P(x, z);
+        var dx = p[0] - cx, dy = p[1] - cy, dd = Math.hypot(dx, dy);
+        if ((p[0] < 4 || p[0] > S - 4 || p[1] < 4 || p[1] > S - 4) && dd > 0) {
+          return [cx + dx / dd * 86, cy + dy / dd * 86, true];
+        }
+        return [p[0], p[1], false];
+      }
 
       /* ---- 外部设施 ---- */
-      // 着陆场
-      var pad = P(20, 30);
-      g.beginPath(); g.arc(pad[0], pad[1], 5.2 * sc, 0, Math.PI * 2);
-      g.fillStyle = '#3a3a3acc'; g.fill();
-      g.strokeStyle = '#c8843c'; g.lineWidth = 1.2; g.stroke();
-      g.strokeStyle = '#c8843c88'; g.lineWidth = 2;
-      g.beginPath(); g.moveTo(pad[0] - 3, pad[1]); g.lineTo(pad[0] + 3, pad[1]); g.stroke();
-      // (龙飞船/毅力号展品已删除:东侧展区只剩机智号,由 POI 点标示)
+      // (老着陆场已拆除;龙飞船/毅力号展品亦已删除:东侧展区只剩机智号,由 POI 点标示)
       // 太阳能 6 板一排(能源区发电区)
       g.fillStyle = '#33629f';
       for (var si = 0; si < 6; si++) for (var sj = 0; sj < 2; sj++) {
@@ -185,38 +191,43 @@
       g.beginPath(); g.arc(shp[0], shp[1], 3, 0, Math.PI * 2); g.fill();
       var srp = P(-5.6, 19.8);
       g.fillStyle = '#8ff0a4'; g.fillRect(srp[0] - 2.4, srp[1] - 2, 4.8, 4);
-      // 星舰主着陆场(西北)+ 捕获塔 / 备用着陆场(东北,同在北侧发射区)
-      var bp1 = P(-52, 50);
-      g.beginPath(); g.arc(bp1[0], bp1[1], 13 * sc, 0, Math.PI * 2);
+      // 星舰主着陆场(西北,-52,50)+ 捕获塔 / 备用着陆场(东北,31,67,同在北侧发射区)
+      // 坐标与 starship.js 的 MAIN/T1/BACK 一致(外移后新址);默认视野
+      // (±40)下三者都在图外,经 PC 钳到边缘圈以小圈示意方位,不再整个
+      // 丢失 —— 之前图内只剩老停机坪的圈,看着像主着陆场还留在老位置。
+      var bp1 = PC(-52, 50);
+      g.beginPath(); g.arc(bp1[0], bp1[1], bp1[2] ? 6 : 13 * sc, 0, Math.PI * 2);
       g.fillStyle = '#4a4238cc'; g.fill();
       g.strokeStyle = '#ffb36b'; g.lineWidth = 1.2; g.stroke();
       g.fillStyle = '#d8dce2'; g.fillRect(bp1[0] - 2, bp1[1] - 2, 4, 4);
-      var tw1 = P(-43.5, 47);
+      var tw1 = PC(-43.5, 47);
       g.fillStyle = '#8fd8f0'; g.fillRect(tw1[0] - 1.6, tw1[1] - 1.6, 3.2, 3.2);
-      var bp2 = P(31, 67);
-      g.beginPath(); g.arc(bp2[0], bp2[1], 10.5 * sc, 0, Math.PI * 2);
+      var bp2 = PC(31, 67);
+      g.beginPath(); g.arc(bp2[0], bp2[1], bp2[2] ? 5 : 10.5 * sc, 0, Math.PI * 2);
       g.fillStyle = '#4a4238cc'; g.fill();
       g.strokeStyle = '#ffb36b'; g.lineWidth = 1.2; g.stroke();
       g.fillStyle = '#d8dce2'; g.fillRect(bp2[0] - 2, bp2[1] - 2, 4, 4);
-      // ISRU 燃料工厂:厂房 + 罐区(CH₄ 绿 / O₂ 蓝)
-      var ip = P(-38, 56);
+      // ISRU 燃料工厂:厂房 + 罐区(CH₄ 绿 / O₂ 蓝);图外钳制时只画厂房方块示意方位
+      var ip = PC(-38, 56);
       g.fillStyle = '#ffd98a'; g.fillRect(ip[0] - 3, ip[1] - 2, 6, 4);
-      g.fillStyle = '#8ff0a4';
-      [[-42.6, 59.5], [-40.2, 60.3]].forEach(function (tp2) { var q = P(tp2[0], tp2[1]); g.beginPath(); g.arc(q[0], q[1], 2.0, 0, Math.PI * 2); g.fill(); });
-      g.fillStyle = '#9fd0ff';
-      [[-35.5, 60], [-33.2, 59.2]].forEach(function (tp2) { var q = P(tp2[0], tp2[1]); g.beginPath(); g.arc(q[0], q[1], 2.0, 0, Math.PI * 2); g.fill(); });
+      if (!ip[2]) {
+        g.fillStyle = '#8ff0a4';
+        [[-42.6, 59.5], [-40.2, 60.3]].forEach(function (tp2) { var q = P(tp2[0], tp2[1]); g.beginPath(); g.arc(q[0], q[1], 2.0, 0, Math.PI * 2); g.fill(); });
+        g.fillStyle = '#9fd0ff';
+        [[-35.5, 60], [-33.2, 59.2]].forEach(function (tp2) { var q = P(tp2[0], tp2[1]); g.beginPath(); g.arc(q[0], q[1], 2.0, 0, Math.PI * 2); g.fill(); });
+      }
       // Cybertruck
       var rv = P(-24, 25);
       g.save();
       g.translate(rv[0], rv[1]); g.rotate(0.78);
       g.fillStyle = '#c9ced6'; g.fillRect(-4.5, -2, 9, 4);
       g.restore();
-      // 门前石板路(虚线)
+      // 门前石板路(虚线;原通往老着陆场的一段已随老着陆场拆除)
       g.strokeStyle = '#6e5a4acc'; g.lineWidth = 1.4;
       g.setLineDash([2, 2]);
       g.beginPath();
-      var p0 = P(0, 19), p1 = P(0, 23), p2 = P(15, 26), p3 = P(20, 30);
-      g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]); g.lineTo(p2[0], p2[1]); g.lineTo(p3[0], p3[1]);
+      var p0 = P(0, 19), p1 = P(0, 23);
+      g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]);
       g.stroke();
       var q1 = P(-19, 27), q2 = P(-24, 25);
       g.beginPath();

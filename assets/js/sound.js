@@ -1,8 +1,8 @@
 /* ============================================================
  * 火星基地 · sound.js
- * 主要环境/着陆声已换成真实录音(经 decodeAudioData 解码为
+ * 全部环境/着陆音效已换成真实录音(经 decodeAudioData 解码为
  * AudioBuffer 后走原有 WebAudio 通路:增益/滤波/交叉淡化/
- * 开关逻辑全部保留);其余细节音效仍为程序化合成。
+ * 开关逻辑全部保留);仅轮式机器人滚动哒声仍为程序化合成。
  * 真实录音:
  *   · 室外风声 assets/audio/mars-wind.mp3 —— 毅力号在杰泽罗
  *     实录火星风(20 s 循环),替代合成粉红噪声风声。
@@ -28,9 +28,17 @@
  *     锁扣;关:伺服+滑动+重关门声)。update 每帧轮询 ZONES.doors
  *     的 target 跳变:由关→开播开门声、由开→关播关门声,音量按
  *     门与相机距离衰减(22 m 外不可闻),每门 0.8 s 防抖。
- * 仍为合成(尚无录音):再入呼啸/等离子噼啪、夹紧/落座声、
- * 轮式滚动哒声。上述 5 段新录音同样走 loadBuffer 解码,失败
- * 时自动回退到各自原来的合成音源,不静默。
+ *   · 再入 assets/audio/reentry-howl.mp3 —— 大风呼啸实录
+ *     (12 s 循环),再入等离子段经原 reBP/reGain 链播放(增益
+ *     与带通频率仍随等离子强度 × 速度驱动),替代合成呼啸;
+ *     原合成等离子噼啪层一并撤除,再入段只剩呼啸本体。
+ *   · 夹紧 assets/audio/clamp-clunk.mp3 —— 金属撞击实录
+ *     (1.9 s),筷子夹住星舰瞬间由 landingEvent('clamp') 触发。
+ *   · 落座 assets/audio/seating-thud.mp3 —— 重物落地闷响实录
+ *     (1.6 s),星舰坐上台座瞬间由 landingEvent('seat') 触发。
+ *     两段一次性录音在建图时预解码,未就绪/失败时回退原合成声。
+ * 仍为合成(尚无录音):仅轮式机器人滚动哒声。上述新录音同样
+ * 走 loadBuffer 解码,失败时自动回退到各自原来的合成音源,不静默。
  * 指令长迎宾语音 assets/audio/commander-welcome.mp3 不变,
  * 由 playWelcome 管理(开场拉近迎宾位播一次,跟随开关)。
  *
@@ -50,9 +58,11 @@
  *   setPlasma 的值,vel 是 HUD 遥测速度。
  *     · 离轨/翻转/悬停:真实发动机录音循环,增益随 thrust^1.25,
  *       playbackRate 随油门 0.92–1.10 微调;捕获后 thrust=0 停。
- *     · 再入 t≈5.0–8.8(plasma>0):合成气动呼啸 + 等离子噼啪(保留)
+ *     · 再入 t≈5.0–8.8(plasma>0):真实大风呼啸录音循环
+ *       (增益/带通频率仍随等离子 × 速度驱动,同原合成链)
  *     · 下放 t≈24.7–32.0:真实液压录音循环(增益窗口同前)
- *   一次性事件 landingEvent('clamp'|'seat') 合成声保留。
+ *   一次性事件 landingEvent('clamp'|'seat'):真实录音触发
+ *   (金属夹紧声 / 落座闷响),未解码完成时回退原合成声。
  *   finish/跳过走 landingEnd() 平滑收尾。
  *
  * [3] 室内外场景背景音(main.js 每帧调 MARS.sound.update)
@@ -87,6 +97,7 @@
   /* ---- 真实录音 AudioBuffer(decodeAudioData 异步填充) ---- */
   var windBuffer = null, engineBuffer = null, footstepBuffer = null, droneBuffer = null;
   var airlockOpenBuffer = null, airlockCloseBuffer = null;   // 气闸门开/关录音(触发时建源播放)
+  var clampBuffer = null, seatBuffer = null;                 // 夹紧/落座一次性录音(landingEvent 触发时建源播放)
   var engineSrc = null;       // 发动机循环源(landingFrame 调其 playbackRate)
   var droneGain = null;       // 无人机巡逻声增益(update 按距离调)
 
@@ -102,7 +113,6 @@
   var engOsc1 = null, engOsc2 = null;
   var reGain = null, reBP = null;
   var hydroGain = null;
-  var crackleAmt = 0;         // 当前等离子噼啪密度(landingFrame 写,update 消费)
   var landingLive = false;    // 着陆声驱动中标志(结束由 landingEnd 清)
 
   /* ---- 指令长迎宾语音(预录语音,一次性) ---- */
@@ -223,6 +233,15 @@
     });
     loadBuffer('assets/audio/airlock-close.mp3', function (buf) {
       if (buf) airlockCloseBuffer = buf;
+    });
+
+    /* 夹紧/落座一次性录音预解码(landingEvent 触发时直接建源
+     * 播放,无拉取延迟;未解码完成/失败时回退原合成声) */
+    loadBuffer('assets/audio/clamp-clunk.mp3', function (buf) {
+      if (buf) clampBuffer = buf;
+    });
+    loadBuffer('assets/audio/seating-thud.mp3', function (buf) {
+      if (buf) seatBuffer = buf;
     });
 
     /* ================= 无人机巡逻:机智号实录循环(增益由 update 按距离调) ================= */
@@ -370,18 +389,23 @@
       engOsc1 = o1; engOsc2 = o2;
     }
 
-    /* ================= 着陆:再入气动呼啸 ================= */
-    var re = loopNoise();
+    /* ================= 着陆:再入气动呼啸(真实大风呼啸录音循环) =================
+     * reGain/reBP 仍是 landingFrame 驱动的增益/带通窗口(再入段
+     * 才有值,频率随速度上移),录音常转、靠增益开合,与原合成
+     * 噪声链行为完全一致;解码失败时回退原合成噪声源。 */
     reBP = ctx.createBiquadFilter();
     reBP.type = 'bandpass';
     reBP.frequency.value = 600;
     reBP.Q.value = 0.9;
     reGain = ctx.createGain();
     reGain.gain.value = 0;
-    re.connect(reBP);
     reBP.connect(reGain);
     reGain.connect(master);
-    re.start();
+    loadBuffer('assets/audio/reentry-howl.mp3', function (buf) {
+      var src = buf ? loopBuffer(buf) : loopNoise();
+      src.connect(reBP);
+      src.start();
+    });
 
     /* ================= 着陆:下放液压层(真实液压录音循环) =================
      * hydroGain 仍是 landingFrame 驱动的增益窗口(下放段才有值),
@@ -612,23 +636,36 @@
     /* 再入呼啸:强度随等离子 × 速度,带通频率随速度上移 */
     ramp(reGain.gain, pl * MARS.clamp(vel / 3000, 0, 1) * 0.42, 0.12);
     ramp(reBP.frequency, MARS.clamp(240 + vel * 0.42, 240, 2400), 0.12);
-    crackleAmt = pl;
     /* 下放液压:仅捕获后下放段(窗口由 landing.js 随帧传入,与其时间轴同源) */
     var lo = (st.lowerStart != null) ? st.lowerStart : 24.7;
     var hi = (st.seated != null) ? st.seated : 32.0;
     var hydro = (st.t >= lo && st.t < hi) ? 0.045 + 0.012 * Math.sin(st.t * 2.4) : 0;
     ramp(hydroGain.gain, hydro, 0.25);
   }
+  /* 一次性录音播放(夹紧/落座):经 master 总线,自动跟随环境声开关 */
+  function playOneShot(buf, vol) {
+    if (ctx.state !== 'running' || !on) return;
+    var s = ctx.createBufferSource();
+    s.buffer = buf;
+    var g = ctx.createGain();
+    g.gain.value = vol;
+    s.connect(g);
+    g.connect(master);
+    s.start(ctx.currentTime);
+  }
   function landingEvent(kind) {
     if (!ctx) return;
     if (kind === 'clamp') {
-      /* 筷子夹头贴合:金属卡扣(两声部金属 ping + 撞击噪声 + 低频顿挫) */
+      /* 筷子夹住星舰:真实金属撞击录音;未解码完成/失败时回退
+       * 原合成金属卡扣(两声部金属 ping + 撞击噪声 + 低频顿挫) */
+      if (clampBuffer) { playOneShot(clampBuffer, 0.9); return; }
       ping(212, 0.20, 0.22);
       ping(317, 0.13, 0.16);
       burst(0.08, 'lowpass', 1300, 0.5, 0.30, 0.08);
       thump(64, 0.34, 0.28);
     } else if (kind === 'seat') {
-      /* 落座台座:一声轻闷响 */
+      /* 星舰落座台座:真实重物落地闷响录音;回退原合成闷响 */
+      if (seatBuffer) { playOneShot(seatBuffer, 0.95); return; }
       thump(52, 0.42, 0.38);
       burst(0.14, 'lowpass', 300, 0.5, 0.20, 0.15);
     }
@@ -636,7 +673,6 @@
   function landingEnd() {
     if (!ctx) return;
     landingLive = false;
-    crackleAmt = 0;
     ramp(engGain.gain, 0, 0.18);
     ramp(roarGain.gain, 0, 0.18);
     ramp(reGain.gain, 0, 0.18);
@@ -734,11 +770,6 @@
     if (!ctx) return;
     var cam = MARS.camera;
     if (!cam) return;
-
-    /* 等离子噼啪:密度由 landingFrame 写入,随机短促爆点 */
-    if (crackleAmt > 0.25 && Math.random() < crackleAmt * dt * 9) {
-      burst(0.03, 'highpass', 2600, 0.6, 0.05 + Math.random() * 0.10 * crackleAmt, 0.03);
-    }
 
     /* 大气层门控:太空没有大气,地面环境声在太空里必须全灭 ——
      * 风声/餐厅/温室/无人机经 atmoBus 总线淡出,脚步/轮式滚动/

@@ -199,7 +199,6 @@
     { id: 'gym',     name: '低重力运动馆', x: -29.8, z: -8.5,  look: [-29.8, 2.2, -8.5],  radius: 11,  theta: 0.85,  kind: 'in' },
     { id: 'gate',    name: '气闸大门',   x: 0,     z: 17,    look: [0, 2.2, 17],       radius: 9,   theta: 0.00,  kind: 'in' },
     { id: 'rover',   name: 'Cybertruck', x: -24,   z: 25,    look: [-24, 1.3, 25],     radius: 12,  theta: 2.40,  kind: 'out' },
-    { id: 'pad',     name: '着陆场',     x: 20,    z: 30,    look: [20, 2.2, 30],      radius: 13,  theta: 3.90,  kind: 'out' },
     { id: 'ingenuity', name: '机智号展区', x: 30.2, z: 42.5,  look: [30.2, 1.2, 42.5], radius: 11,  theta: 2.60,  kind: 'out' },
     { id: 'solar',   name: '太阳能阵列', x: -30,   z: -51,   look: [-30, 2.0, -51],    radius: 13,  theta: 1.30,  kind: 'out' },
     { id: 'oxygen',  name: '制氧站',     x: 22,    z: -39.5, look: [22, 1.7, -39.5],   radius: 8.5, theta: 3.10,  kind: 'out' },

@@ -1,7 +1,6 @@
 /* ============================================================
  * 火星基地 · base.js —— 室外设施层
  * 四穹顶集群之外的基地外场:
- *   · 老着陆场 (20, 30) —— 早期停机坪(八角平台+信标,历史着陆点) → base.padY
  *   · 深空通信站 (34, 17) —— 双轴跟踪抛物面天线 → station: comms
  *   · 制氧站 (22,-39.5) —— 固体氧化物电解制氧 + 储氧罐 → station: oxygen
  *   · 【能源区】(南带西段,后勤保障区)—— 发电/储能/变电集中布局:
@@ -10,7 +9,7 @@
  *     选址:生活区以南下风带,与最近穹顶(餐厅)保持 30 m 级安全距离;
  *     地下电缆(埋深 1.2 m)经变电站向全基地馈电,走向见 config.js
  *     的 MARS.GRID(能源屏馈线页 / 小地图电网图层共用同一数据源)
- *   · 旗杆 / 邮箱(mailbox) / 路灯 / 补给箱 / 地下管线标识
+ *   · 旗杆 / 邮箱(mailbox) / 路灯 / 地下管线标识
  * 坐标与 config.js 的 MARS.POI 保持一致
  * ============================================================ */
 (function () {
@@ -31,7 +30,6 @@
     var mPlate = MARS.matLambert(T.plate);
     var mSolar = MARS.matLambert(T.solar);
     var mDish = MARS.matLambert(T.dish, { side: THREE.DoubleSide });
-    var mCrate = MARS.matLambert(T.crate);
     var mBeacon = MARS.matBasic(null, { color: 0xff4433 });
     var mBeaconBlue = MARS.matBasic(null, { color: 0x55c8ff });
     var mGlowCyan = MARS.matBasic(null, { color: 0x9fe0ff });
@@ -45,72 +43,6 @@
       return obj;
     }
     function vox() { return MARS.vox.apply(null, arguments); }
-
-    /* ============================================================
-     * 1. 着陆场 (20, 30) —— 八角停机坪 + H 标线 + 信标灯
-     * ============================================================ */
-    var PAD_X = 20, PAD_Z = 30;
-    (function buildPad() {
-      var s = MARS.terrainHeight(PAD_X, PAD_Z);
-      var g = new THREE.Group();
-      g.position.set(PAD_X, s, PAD_Z);
-      group.add(g);
-
-      // 八角平台
-      var deck = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.6, 0.3, 8), mPlate);
-      deck.position.y = 0.15;
-      deck.rotation.y = Math.PI / 8;
-      deck.receiveShadow = true;
-      g.add(deck);
-      base.padY = s + 0.3;
-
-      // 发光边环(嵌在平台面, 呼应穹顶灯带)
-      var rim = new THREE.Mesh(new THREE.TorusGeometry(4.9, 0.05, 6, 48), mGlowCyan);
-      rim.geometry.rotateX(Math.PI / 2);
-      rim.position.y = 0.31;
-      g.add(rim);
-
-      // 烧蚀熏黑:早期飞船反推焰在平台外圈地表烧出的一圈焦痕(径向渐变贴地)
-      var scorch = new THREE.Mesh(
-        new THREE.CircleGeometry(8.4, 40),
-        new THREE.MeshBasicMaterial({ map: T.scorch, transparent: true, depthWrite: false })
-      );
-      scorch.rotation.x = -Math.PI / 2;
-      scorch.position.y = 0.06;
-      scorch.renderOrder = 1;
-      scorch.raycast = function () { };   // 纯视觉层
-      g.add(scorch);
-
-      // 中央 H 标线
-      var bar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.04, 0.42), mGlowCyan);
-      bar.position.y = 0.32;
-      g.add(bar);
-      [-1.05, 1.05].forEach(function (x) {
-        var leg = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 2.0), mGlowCyan);
-        leg.position.set(x, 0.32, 0);
-        g.add(leg);
-      });
-
-      // 四角信标(闪烁)
-      base._padBeacons = [];
-      for (var i = 0; i < 4; i++) {
-        var a = i * Math.PI / 2 + Math.PI / 4;
-        var px = Math.cos(a) * 5.0, pz = Math.sin(a) * 5.0;
-        var post = vox(mMetalDark, px, 0.3, pz, 0.22, 0.5, 0.22);
-        g.add(post);
-        var lamp = vox(mBeacon, px, 0.8, pz, 0.2, 0.2, 0.2, { castShadow: false });
-        g.add(lamp);
-        base._padBeacons.push({ m: lamp, off: i * 0.35 });
-      }
-
-      // 地锚缆桩 ×4(视觉细节)
-      for (var k = 0; k < 4; k++) {
-        var b = k * Math.PI / 2;
-        var hook = vox(mMetal, Math.cos(b) * 6.4, 0, Math.sin(b) * 6.4, 0.4, 0.28, 0.4);
-        hook.rotation.y = b;
-        g.add(hook);
-      }
-    })();
 
     /* ============================================================
      * 2. 太阳能阵列 (-30,-51) —— 能源区发电区,双排追踪板 + 集中桁架
@@ -352,10 +284,11 @@
     })();
 
     /* ============================================================
-     * 7. 路灯(栈桥→着陆场 一路;原栈桥→储罐一路已随储罐拆除)
+     * 7. 路灯(气闸栈桥口 + 图书穹顶东侧;原通往老着陆场的一路
+     *    已随老着陆场拆除)
      * ============================================================ */
     (function buildLamps() {
-      [[4.2, 20.5], [13, 26], [28, 4]].forEach(function (p) {
+      [[4.2, 20.5], [28, 4]].forEach(function (p) {
         var g = new THREE.Group();
         g.position.set(p[0], MARS.terrainHeight(p[0], p[1]), p[1]);
         group.add(g);
@@ -366,20 +299,9 @@
       });
       // 路灯点光只给一盏(性能)
       [[4.2, 20.5]].forEach(function (p) {
-        var light = new THREE.PointLight(0xffd9a0, 6, 11, 1.7);   // r159 物理光单位(坎德拉),夜间踏石路照明
+        var light = new THREE.PointLight(0xffd9a0, 6, 11, 1.7);   // r159 物理光单位(坎德拉),夜间栈桥口照明
         light.position.set(p[0], 3.1, p[1]);
         group.add(light);
-      });
-    })();
-
-    /* ============================================================
-     * 8. 补给箱堆(着陆场旁)
-     * ============================================================ */
-    (function buildCrates() {
-      [[15.5, 35.2, 0.2], [16.6, 36.2, 0.55], [15.9, 35.8, 1.05]].forEach(function (c) {
-        var box = vox(mCrate, c[0], MARS.terrainHeight(c[0], c[1]) + 0.02, c[1], 0.95, 0.95, 0.95);
-        box.rotation.y = c[2];
-        group.add(box);
       });
     })();
 
@@ -1145,12 +1067,6 @@
       }
       // 天线塔顶信标
       if (base._antBeacon) base._antBeacon.visible = (tt % 1.6) < 1.0;
-      // 着陆场信标交替闪
-      if (base._padBeacons) {
-        base._padBeacons.forEach(function (b) {
-          b.m.visible = ((tt + b.off) % 1.4) < 0.85;
-        });
-      }
       // 核电区防护堤警示信标(慢闪,夜间标出警示区边界)
       if (base._bermBeacons) {
         base._bermBeacons.forEach(function (b) {

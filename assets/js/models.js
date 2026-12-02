@@ -280,7 +280,7 @@
              creatures.update 的步态经 userData.legs 驱动枢轴,
              机身起伏/侧摆/贴地/气闸逻辑照常驱动整个组 */
           var rigged = rigEvaLegs(wrap, eva);
-          finishMeshes(wrap, 'eva', '🧑‍🚀 EVA 出舱宇航员 · 着陆场外勤');
+          finishMeshes(wrap, 'eva', '🧑‍🚀 EVA 出舱宇航员 · 全域巡逻外勤');
           while (eva.children.length) eva.remove(eva.children[0]);
           eva.add(wrap);
           MARS.realModels.eva = true;

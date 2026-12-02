@@ -23,7 +23,7 @@
 
     /* ================= 地形 ================= */
     (function buildTerrain() {
-      var SIZE = 260, SEG = 144;   // 144 段:顶点间距 ~1.8m,够画沙丘波纹/烧蚀圈
+      var SIZE = 260, SEG = 144;   // 144 段:顶点间距 ~1.8m,够画沙丘波纹
       var geo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
       geo.rotateX(-Math.PI / 2);
       var pos = geo.attributes.position;
@@ -49,24 +49,20 @@
         c.r = Math.min(1, c.r); c.g = Math.min(1, c.g); c.b = Math.min(1, c.b);
         /* 地表微细节(烘进顶点色,贴合地形不起伏):
            · 沙丘波纹:两组不同方向的正弦条纹 × 噪声扰动,明暗 ±6%
-           · 着陆场烧蚀:停机坪(20,30)外圈 9m 内渐变熏黑,越靠中心越焦 */
+           (原老着陆场(20,30)的烧蚀焦痕已随老着陆场拆除一并去除) */
         var rip = Math.sin(x * 0.52 + MARS.fbm(x * 0.045, z * 0.045, 2) * 10.0) * 0.6
           + Math.sin(z * 0.31 + x * 0.14) * 0.4;
         var det = 1 + rip * 0.055 + (rng() - 0.5) * 0.05;
-        var pd = Math.hypot(x - 20, z - 30);
-        var sc = pd < 9.5 ? (1 - pd / 9.5) : 0;
-        sc = sc * sc * (0.82 + MARS.fbm(x * 0.3, z * 0.3, 2) * 0.3);
-        var dk = 1 - sc * 0.80;                     // 焦痕:压暗 + 去饱和偏灰
-        colors[i * 3] = c.r * det * dk + sc * 0.045;
-        colors[i * 3 + 1] = c.g * det * dk * (1 - sc * 0.12) + sc * 0.026;
-        colors[i * 3 + 2] = c.b * det * dk * (1 - sc * 0.10) + sc * 0.018;
+        colors[i * 3] = c.r * det;
+        colors[i * 3 + 1] = c.g * det;
+        colors[i * 3 + 2] = c.b * det;
       }
       geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
       geo.computeVertexNormals();
       var mat = new THREE.MeshStandardMaterial({
         vertexColors: true,
         /* 实拍地表照片(毅力号 Mastcam-Z 全景裁切,textures.js 的 T.groundPhoto):
-           照片本身作颜色 + 凹凸,顶点色只保留高度色差/烧蚀焦痕 */
+           照片本身作颜色 + 凹凸,顶点色只保留高度色差 */
         map: T.groundPhoto || null,
         bumpMap: T.groundPhoto || null,
         bumpScale: 0.5,
@@ -179,14 +175,13 @@
       var inst = new THREE.InstancedMesh(geo, mat, N);
       var m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
       var col = new THREE.Color();
-      // 避让区:五座穹顶 / 着陆场 / 太阳能 / 天线 / 储罐 / 巡逻车
+      // 避让区:五座穹顶 / 发射场 / 太阳能 / 天线 / 储罐 / 巡逻车
       var AVOID = [
         { x: 0, z: 0, r: 30 },
         { x: -19.5, z: 13.5, r: 12 },   // 居住穹顶(随再规划修正,原为旧址 -25,10)
         { x: 25, z: 10, r: 10 },
         { x: 0, z: -36, r: 12 },        // 影院穹顶(随南移修正,原为旧址 0,-27)
         { x: 22, z: -27, r: 10 },   // 温室穹顶(hub 的 r30 只能盖住它一半)
-        { x: 20, z: 30, r: 9 },
         { x: 34, z: 17, r: 8 },
         { x: -29.8, z: -8.5, r: 11 },   // 运动馆(随再规划修正,原为旧址 -33,-16)
         { x: -52, z: 50, r: 16 },       // 主着陆场(外移后)
@@ -207,7 +202,7 @@
           var av = AVOID[a];
           if (Math.hypot(x - av.x, z - av.z) < av.r) { skip = true; break; }
         }
-        // 门前路径(南门到着陆场/巡逻车)留空
+        // 门前路径(栈桥口到巡逻车)留空
         if (Math.abs(x) < 6.5 && z > 16 && z < 33) skip = true;
         if (skip) continue;
         var y = MARS.terrainHeight(x, z);
