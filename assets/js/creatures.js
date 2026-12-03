@@ -2247,7 +2247,7 @@
        * 由实际位移推进(转速与车速严格同步),转向时机身侧倾、加速/
        * 刹车时俯仰,颠簸幅度随速度走——不再匀速平移。 */
       var RB = creatures._rb;
-      if (!RB) RB = creatures._rb = { i: 0, at: 0, wait: 0.5, yaw: 1.9, tt: 0, vel: 0, wheel: 0, bump: 0, roll: 0, pitch: 0, acc: 0 };
+      if (!RB) RB = creatures._rb = { i: 0, at: 0, wait: 0.5, yaw: 1.9, tt: 0, vel: 0, wheelL: 0, wheelR: 0, bump: 0, roll: 0, pitch: 0, acc: 0 };
       var WAY = [
         { x: -21.0, z: 10.7, pause: 2.2 },    // 沙发东北
         { x: -17.1, z: 11.5, pause: 2.8 },    // 东侧(夹层下)
@@ -2279,15 +2279,19 @@
           MARS.moveActor(robot.position, rMx * RB.vel * dtc, rMz * RB.vel * dtc,
             MARS.BODY_R.robot, { kind: 'robot' });
           var rmd2 = Math.hypot(robot.position.x - rpx2, robot.position.z - rpz2);
-          RB.wheel -= rmd2 / 0.082;
-          if (creatures.robotWheels) {
-            for (var rwi = 0; rwi < creatures.robotWheels.length; rwi++) {
-              creatures.robotWheels[rwi].rotation.x = RB.wheel;
-            }
-          }
           var rtYaw = Math.atan2(rMx, rMz);
           var rdYaw = Math.atan2(Math.sin(rtYaw - RB.yaw), Math.cos(rtYaw - RB.yaw));
           var rYawStep = rdYaw * Math.min(1, dtc * 6);
+          /* 轮转:前进为正(+= 位移/轮径,与阿铁同号);转弯差速:
+             Δθ = 位移/轮径 − side·Δyaw·(半轮距/轮径),内侧慢外侧快 */
+          RB.wheelL += rmd2 / 0.082 + rYawStep * (0.335 / 0.082);
+          RB.wheelR += rmd2 / 0.082 - rYawStep * (0.335 / 0.082);
+          if (creatures.robotWheels) {
+            for (var rwi = 0; rwi < creatures.robotWheels.length; rwi++) {
+              var rw2 = creatures.robotWheels[rwi];
+              rw2.rotation.x = rw2.position.x < 0 ? RB.wheelL : RB.wheelR;
+            }
+          }
           RB.yaw += rYawStep;
           robot.rotation.y = RB.yaw;
           var rYawRate = rYawStep / Math.max(dtc, 0.001);
@@ -2348,16 +2352,19 @@
           MARS.moveActor(robot.position, rdx / rDist * step, rdz / rDist * step,
             MARS.BODY_R.robot, { kind: 'robot' });   // 共用碰撞:东南→南带一段擦床沿,靠它绕行
           var rmd = Math.hypot(robot.position.x - rpx, robot.position.z - rpz);
-          RB.wheel -= rmd / 0.082;                    // 轮毂转角 = 位移 / 轮径
-          if (creatures.robotWheels) {
-            for (var wi = 0; wi < creatures.robotWheels.length; wi++) {
-              creatures.robotWheels[wi].rotation.x = RB.wheel;
-            }
-          }
           var tYaw = Math.atan2(rdx, rdz);
           var dYaw = tYaw - RB.yaw;
           dYaw = Math.atan2(Math.sin(dYaw), Math.cos(dYaw));
           var yawStep = dYaw * Math.min(1, dtc * 6);
+          // 轮毂转角 = 位移 / 轮径(前进为正)+ 转弯差速(半轮距 0.335)
+          RB.wheelL += rmd / 0.082 + yawStep * (0.335 / 0.082);
+          RB.wheelR += rmd / 0.082 - yawStep * (0.335 / 0.082);
+          if (creatures.robotWheels) {
+            for (var wi = 0; wi < creatures.robotWheels.length; wi++) {
+              var rw3 = creatures.robotWheels[wi];
+              rw3.rotation.x = rw3.position.x < 0 ? RB.wheelL : RB.wheelR;
+            }
+          }
           RB.yaw += yawStep;
           robot.rotation.y = RB.yaw;
           var yawRate = yawStep / Math.max(dtc, 0.001);
@@ -2404,8 +2411,10 @@
         var cfMd = Math.hypot(chef.position.x - cfPx, chef.position.z - cfPz);
         CF.moving = cfMd > 0.0001;
         if (creatures.chefWheels) {
+          var cfDyaw = Math.atan2(Math.sin(CF.yaw - CF.prevYaw), Math.cos(CF.yaw - CF.prevYaw));
           for (var cwi2 = 0; cwi2 < creatures.chefWheels.length; cwi2++) {
-            creatures.chefWheels[cwi2].g.rotation.x += cfMd / 0.07;   // 轮转 = 位移 / 轮径(前进为正,与差速转身公式同号)
+            var cw2 = creatures.chefWheels[cwi2];
+            cw2.g.rotation.x += cfMd / 0.07 - cw2.side * cfDyaw * (0.27 / 0.07);   // 轮转 = 位移 / 轮径(前进为正)+ 转弯差速(与原地转身公式同号)
           }
         }
         /* 待命/行驶姿态:双臂收回身前,头回正,机身侧倾回正 */
@@ -2457,7 +2466,7 @@
        * 路点为 dining 本地坐标经 dineW 换算;装餐完成餐罩出现,
        * 送达一桌餐罩消失。移动走共用碰撞(餐桌障碍已登记)。 */
       var SV = creatures._sv;
-      if (!SV) SV = creatures._sv = { i: 0, wait: 1.0, yaw: DINE_G, phase: 0, moving: false, carrying: false, atKind: null, vel: 0, wheel: 0, roll: 0, pitch: 0, acc: 0 };
+      if (!SV) SV = creatures._sv = { i: 0, wait: 1.0, yaw: DINE_G, phase: 0, moving: false, carrying: false, atKind: null, vel: 0, wheelL: 0, wheelR: 0, roll: 0, pitch: 0, acc: 0 };
       var SV_PASS = dineW(0, -3.2);
       var SERVER_WAY = [
         { p: SV_PASS, pause: 2.2, kind: 'pass' },
@@ -2492,16 +2501,20 @@
           MARS.moveActor(server.position, sMx * SV.vel * dtc, sMz * SV.vel * dtc,
             MARS.BODY_R.robot, { kind: 'robot' });
           var smd2 = Math.hypot(server.position.x - spx2, server.position.z - spz2);
-          SV.wheel -= smd2 / 0.105;
-          if (creatures.serverWheels) {
-            for (var swi2 = 0; swi2 < creatures.serverWheels.length; swi2++) {
-              creatures.serverWheels[swi2].rotation.x = SV.wheel;
-            }
-          }
           SV.phase += smd2 * 14;
           var sYawT2 = Math.atan2(sMx, sMz);
           var sDy2 = Math.atan2(Math.sin(sYawT2 - SV.yaw), Math.cos(sYawT2 - SV.yaw));
           var sYawStep2 = sDy2 * Math.min(1, dtc * 5);
+          /* 轮转:前进为正(+= 位移/轮径);转弯差速(半轮距 0.245):
+             内侧轮减、外侧轮加,与阿铁差速公式同号 */
+          SV.wheelL += smd2 / 0.105 + sYawStep2 * (0.245 / 0.105);
+          SV.wheelR += smd2 / 0.105 - sYawStep2 * (0.245 / 0.105);
+          if (creatures.serverWheels) {
+            for (var swi2 = 0; swi2 < creatures.serverWheels.length; swi2++) {
+              var swg2 = creatures.serverWheels[swi2];
+              swg2.rotation.x = swg2.position.x < 0 ? SV.wheelL : SV.wheelR;
+            }
+          }
           SV.yaw += sYawStep2;
           server.rotation.y = SV.yaw;
           var sYawRate2 = sYawStep2 / Math.max(dtc, 0.001);
@@ -2555,16 +2568,19 @@
           MARS.moveActor(server.position, sdx / sDist * sstep, sdz / sDist * sstep,
             MARS.BODY_R.robot, { kind: 'robot' });
           var smd = Math.hypot(server.position.x - spx, server.position.z - spz);
-          SV.wheel -= smd / 0.105;
-          if (creatures.serverWheels) {
-            for (var swi = 0; swi < creatures.serverWheels.length; swi++) {
-              creatures.serverWheels[swi].rotation.x = SV.wheel;
-            }
-          }
           SV.phase += smd * 14;
           var sYawT = Math.atan2(sdx, sdz);
           var sDy = Math.atan2(Math.sin(sYawT - SV.yaw), Math.cos(sYawT - SV.yaw));
           var sYawStep = sDy * Math.min(1, dtc * 5);
+          // 轮转 = 位移 / 轮径(前进为正)+ 转弯差速(半轮距 0.245)
+          SV.wheelL += smd / 0.105 + sYawStep * (0.245 / 0.105);
+          SV.wheelR += smd / 0.105 - sYawStep * (0.245 / 0.105);
+          if (creatures.serverWheels) {
+            for (var swi = 0; swi < creatures.serverWheels.length; swi++) {
+              var swg3 = creatures.serverWheels[swi];
+              swg3.rotation.x = swg3.position.x < 0 ? SV.wheelL : SV.wheelR;
+            }
+          }
           SV.yaw += sYawStep;
           server.rotation.y = SV.yaw;
           var sYawRate = sYawStep / Math.max(dtc, 0.001);
