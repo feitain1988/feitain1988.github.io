@@ -250,7 +250,7 @@
     function finish(fast) {
       if (L.done) return;
       L.done = true;
-      /* 开场黄昏 ×60 加速结束:火星钟恢复用户选定流速 */
+      /* 开场 ×60 加速结束:火星钟恢复用户选定流速 */
       if (MARS.mt && MARS.mt.endOpening) MARS.mt.endOpening();
       /* 塔臂驱动交还 starship.js 的待命巡游动画 */
       MARS.landingCapture = null;

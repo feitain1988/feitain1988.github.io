@@ -425,6 +425,7 @@
         screenTexes.push({ ctx: cv.getContext('2d'), tex: tex });
       });
       dome.screens = screenTexes;
+
     })();
 
     /* ================= 气阀门扇工厂 =================

@@ -79,6 +79,151 @@
      * 动画兼容接口: userData.head(颈枢轴) / rightArm / leftArm(肩枢轴) / legs[](腿枢轴:
      *   坐姿=膝枢轴[小腿+鞋], 站姿=髋枢轴[整条腿]) / book(2号)
      */
+    /* ================================================================
+     * 指挥官写实贴图组(2026-12-03 三次·写实化):上一版头虽是真几何,
+     * 但皮肤是单色平滑材质(塑料感)、眼白是基础材质平白球 + 大
+     * 虹膜(卡通大眼)、眉毛胶囊过粗、发壳只有光滑一层。本块程序
+     * 生成整套贴图(闭包缓存,只生成一次),供下方 mCmd* 材质用:
+     *  · face 漫反射(1024×512,球面 UV):基底肤色 + 多尺度斑驳 +
+     *    毛孔噪点 + 分区染色(颊/鼻泛红、眼下淡影、胡茬区灰影、
+     *    额头提亮、耳廓泛红)——脸正面在 u=0.75,分区坐标已按
+     *    three 球面 UV 公式 + 雕刻方向离线核对
+     *  · rough 粗糙度:T 区(额/鼻/下巴)更光滑、面颊更哑光
+     *  · bump 毛孔级凹凸 + 极淡额纹/法令纹
+     *  · hair 近黑发丝流向图(深浅丝束 + 零星灰丝),map+bump 兼用
+     *  · iris 虹膜放射纤维 + 角膜缘深环,中心挖空露出真瞳孔片
+     * ================================================================ */
+    var cmdTexCache = null;
+    function cmdTextures() {
+      if (cmdTexCache) return cmdTexCache;
+      var seed = 20261203;
+      function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+      function mkC(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+      function glow(g, W, x, y, r, rgb, a) {   // 径向渐变软斑(u 方向 wrap 安全)
+        for (var k = -1; k <= 1; k++) {
+          var gr = g.createRadialGradient(x + k * W, y, 0, x + k * W, y, r);
+          gr.addColorStop(0, 'rgba(' + rgb + ',' + a + ')');
+          gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+          g.fillStyle = gr;
+          g.fillRect(x + k * W - r, y - r, r * 2, r * 2);
+        }
+      }
+      var W = 1024, H = 512, i, x, y;
+      /* ---- 漫反射:基底 + 斑驳 + 毛孔 + 分区染色 ---- */
+      var cD = mkC(W, H), g = cD.getContext('2d');
+      g.fillStyle = '#d6a075'; g.fillRect(0, 0, W, H);
+      for (i = 0; i < 260; i++) {          // 大尺度肤色起伏
+        glow(g, W, rnd() * W, rnd() * H, 40 + rnd() * 110, rnd() > 0.5 ? '233,182,140' : '176,118,80', 0.04 + rnd() * 0.04);
+      }
+      for (i = 0; i < 700; i++) {          // 中尺度斑驳(微红/微褐)
+        glow(g, W, rnd() * W, rnd() * H, 6 + rnd() * 24, rnd() > 0.45 ? '199,110,84' : '168,110,76', 0.03 + rnd() * 0.045);
+      }
+      for (i = 0; i < 24000; i++) {        // 毛孔噪点
+        g.fillStyle = rnd() > 0.45 ? 'rgba(120,70,44,' + (0.04 + rnd() * 0.08).toFixed(2) + ')' :
+          'rgba(255,222,192,' + (0.03 + rnd() * 0.06).toFixed(2) + ')';
+        g.fillRect(rnd() * W, rnd() * H, 1.2, 1.2);
+      }
+      /* 分区染色(坐标 = 雕刻方向 → 球面 UV,离线核对) */
+      glow(g, W, 643, 293, 100, '203,102,74', 0.13);   // 右颊血色
+      glow(g, W, 893, 293, 100, '203,102,74', 0.13);   // 左颊
+      glow(g, W, 768, 298, 58, '206,110,80', 0.10);    // 鼻
+      glow(g, W, 768, 150, 130, '240,200,158', 0.07);  // 额头提亮
+      glow(g, W, 712, 250, 46, '118,82,78', 0.10);     // 眼下淡影
+      glow(g, W, 825, 250, 46, '118,82,78', 0.10);
+      glow(g, W, 768, 418, 150, '94,72,60', 0.10);     // 胡茬区灰影(下巴/下颌)
+      glow(g, W, 768, 350, 62, '94,72,60', 0.07);      // 唇上胡茬影
+      glow(g, W, 660, 392, 82, '150,105,78', 0.06);    // 下颌侧
+      glow(g, W, 876, 392, 82, '150,105,78', 0.06);
+      glow(g, W, 512, 280, 44, '205,105,80', 0.12);    // 耳廓泛红
+      glow(g, W, 0, 280, 44, '205,105,80', 0.12);
+      var lg = g.createLinearGradient(0, 448, 0, 512); // 颈根压暗
+      lg.addColorStop(0, 'rgba(120,80,55,0)'); lg.addColorStop(1, 'rgba(120,80,55,0.13)');
+      g.fillStyle = lg; g.fillRect(0, 448, W, 64);
+      /* ---- 粗糙度:T 区更滑、面颊更哑光 ---- */
+      var cR = mkC(W, H), gr2 = cR.getContext('2d');
+      gr2.fillStyle = 'rgb(142,142,142)'; gr2.fillRect(0, 0, W, H);
+      for (i = 0; i < 9000; i++) {
+        var v = 118 + (rnd() * 52) | 0;
+        gr2.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',0.16)';
+        gr2.fillRect(rnd() * W, rnd() * H, 1.6, 1.6);
+      }
+      glow(gr2, W, 768, 155, 125, '102,102,102', 0.55);
+      glow(gr2, W, 768, 300, 60, '98,98,98', 0.55);
+      glow(gr2, W, 768, 420, 80, '118,118,118', 0.4);
+      glow(gr2, W, 643, 293, 105, '163,163,163', 0.5);
+      glow(gr2, W, 893, 293, 105, '163,163,163', 0.5);
+      /* ---- 凹凸:毛孔 + 极淡额纹/法令纹 ---- */
+      var cB = mkC(W, H), gb = cB.getContext('2d');
+      gb.fillStyle = '#808080'; gb.fillRect(0, 0, W, H);
+      for (i = 0; i < 30000; i++) {
+        gb.fillStyle = rnd() > 0.5 ? 'rgba(42,42,42,' + (0.08 + rnd() * 0.14).toFixed(2) + ')' :
+          'rgba(208,208,208,' + (0.05 + rnd() * 0.08).toFixed(2) + ')';
+        gb.fillRect(rnd() * W, rnd() * H, 1.1, 1.1);
+      }
+      gb.strokeStyle = 'rgba(64,64,64,0.055)'; gb.lineWidth = 2;
+      [188, 201, 214].forEach(function (yy) {
+        gb.beginPath(); gb.moveTo(688, yy); gb.quadraticCurveTo(768, yy - 5, 848, yy); gb.stroke();
+      });
+      gb.strokeStyle = 'rgba(64,64,64,0.05)';
+      gb.beginPath(); gb.moveTo(726, 322); gb.quadraticCurveTo(716, 348, 724, 368); gb.stroke();
+      gb.beginPath(); gb.moveTo(810, 322); gb.quadraticCurveTo(820, 348, 812, 368); gb.stroke();
+      /* ---- 发丝:近黑底 + 深浅丝束 + 零星灰丝 ---- */
+      var S2 = 512, cH = mkC(S2, S2), gh = cH.getContext('2d');
+      gh.fillStyle = '#17120e'; gh.fillRect(0, 0, S2, S2);
+      for (i = 0; i < 2500; i++) {
+        x = rnd() * S2; y = rnd() * S2 * 0.7 - 30;
+        var len = 60 + rnd() * 170, tone = rnd();
+        gh.strokeStyle = tone > 0.94 ? 'rgba(150,142,132,' + (0.16 + rnd() * 0.16).toFixed(2) + ')' :
+          (tone > 0.55 ? 'rgba(56,46,38,' + (0.20 + rnd() * 0.25).toFixed(2) + ')' :
+            (tone > 0.25 ? 'rgba(30,24,19,' + (0.25 + rnd() * 0.3).toFixed(2) + ')' :
+              'rgba(4,3,2,' + (0.3 + rnd() * 0.3).toFixed(2) + ')'));
+        gh.lineWidth = rnd() > 0.88 ? 2 : 1;
+        gh.beginPath(); gh.moveTo(x, y);
+        gh.quadraticCurveTo(x + (rnd() - 0.5) * 9, y + len * 0.5, x + (rnd() - 0.5) * 5, y + len);
+        gh.stroke();
+      }
+      for (i = 0; i < 34; i++) {           // 发束分隔沟
+        gh.fillStyle = 'rgba(0,0,0,' + (0.10 + rnd() * 0.12).toFixed(2) + ')';
+        gh.fillRect(rnd() * S2, 0, 1.5 + rnd() * 3, S2);
+      }
+      /* ---- 虹膜:放射纤维 + 角膜缘深环,中心挖空 ---- */
+      var S3 = 256, cI = mkC(S3, S3), gi = cI.getContext('2d');
+      var cx = S3 / 2, cy = S3 / 2;
+      var rg = gi.createRadialGradient(cx, cy, 8, cx, cy, 127);
+      rg.addColorStop(0, '#5a3a1e'); rg.addColorStop(0.45, '#3a2412');
+      rg.addColorStop(0.8, '#20130a'); rg.addColorStop(0.95, '#120a05'); rg.addColorStop(1, '#0a0503');
+      gi.fillStyle = rg; gi.beginPath(); gi.arc(cx, cy, 127, 0, 6.3); gi.fill();
+      for (i = 0; i < 850; i++) {
+        var an = rnd() * Math.PI * 2, r0 = 30 + rnd() * 14, r1 = 96 + rnd() * 26, ft = rnd();
+        gi.strokeStyle = ft > 0.7 ? 'rgba(196,142,80,' + (0.10 + rnd() * 0.22).toFixed(2) + ')' :
+          (ft > 0.35 ? 'rgba(128,84,40,' + (0.10 + rnd() * 0.2).toFixed(2) + ')' :
+            'rgba(16,9,4,' + (0.12 + rnd() * 0.22).toFixed(2) + ')');
+        gi.lineWidth = rnd() > 0.8 ? 2 : 1;
+        gi.beginPath();
+        gi.moveTo(cx + Math.cos(an) * r0, cy + Math.sin(an) * r0);
+        gi.quadraticCurveTo(cx + Math.cos(an + 0.05) * (r0 + r1) / 2, cy + Math.sin(an + 0.05) * (r0 + r1) / 2,
+          cx + Math.cos(an + (rnd() - 0.5) * 0.09) * r1, cy + Math.sin(an + (rnd() - 0.5) * 0.09) * r1);
+        gi.stroke();
+      }
+      gi.strokeStyle = 'rgba(14,8,4,0.55)'; gi.lineWidth = 5;      // 瞳孔括约肌领圈
+      gi.beginPath(); gi.arc(cx, cy, 47, 0, 6.3); gi.stroke();
+      gi.globalCompositeOperation = 'destination-out';             // 中心挖空 → 露出真瞳孔
+      gi.beginPath(); gi.arc(cx, cy, 34, 0, 6.3); gi.fill();
+      gi.globalCompositeOperation = 'source-over';
+      function toTex(c, srgb) {
+        var t = new THREE.CanvasTexture(c);
+        t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
+        if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+        return t;
+      }
+      cmdTexCache = {
+        face: toTex(cD, true), rough: toTex(cR, false), bump: toTex(cB, false),
+        hair: toTex(cH, true), iris: toTex(cI, true)
+      };
+      cmdTexCache.hair.wrapT = THREE.RepeatWrapping;
+      return cmdTexCache;
+    }
+
     function astronaut(pose, skin, hair, top, pants, kind) {
       kind = kind || 'man';
       /* 指挥官 = 站长本人(用户自愿提供自拍参照):圆脸/短黑发/
@@ -223,111 +368,501 @@
         });
       }
 
+      /* ================================================================
+       * 指挥官整头重建(2026-12-03 二次):废弃上一版「球面脸壳贴图」
+       * 方案(把肖像画贴到球壳上,侧面一看就是贴图),整头改为真 3D
+       * 几何:颅面由雕刻函数 cmdSculpt 把单位球逐顶点位移成站长脸型
+       * (宽圆脸/颊骨/饱满下颌/下巴前突/额面微平/脑后微平),眉/眼/
+       * 鼻/唇/痣全部按雕刻曲面逐点标定的深度落位成立体件,胡茬是
+       * 数百根真实小锥体(InstancedMesh)长在下颌曲面上,短发是按
+       * 发际线参数化的雕刻发壳 + 刘海发束 + 鬓角。从任何角度看
+       * 都是几何,不是贴图。曲面标定离线验算过(眼/眉/鼻/唇锚点)。
+       * 【三次·写实化 2026-12-03】几何骨架保留,卡通感改从材质与
+       * 比例下手:头颅换三图写实皮肤(见 cmdTextures/mCmdSkin),
+       * 眼睛重做为角膜+纤维虹膜+真瞳孔并按真人收敛大小,眉毛改
+       * 五段细发胶囊并下移贴眉弓,鼻唇按自拍微调宽厚,发壳改双层
+       * + 发丝流向图 + 头顶发束。五官仍是立体几何,不是贴图脸。
+       * ================================================================ */
+      var CMD_WX = [[-1, 0.30], [-0.92, 0.60], [-0.78, 0.84], [-0.60, 0.97], [-0.42, 1.02], [-0.18, 1.075], [0.05, 1.045], [0.30, 1.01], [0.55, 0.97], [0.80, 0.86], [1, 0.60]];
+      var CMD_WZ = [[-1, 0.34], [-0.90, 0.72], [-0.70, 0.97], [-0.45, 1.00], [-0.15, 0.99], [0.15, 1.00], [0.45, 0.97], [0.75, 0.88], [1, 0.58]];
+      function cmdSstep(x, e0, e1) {
+        var t = (x - e0) / (e1 - e0);
+        t = t < 0 ? 0 : (t > 1 ? 1 : t);
+        return t * t * (3 - 2 * t);
+      }
+      function cmdProf(pts, y) {
+        if (y <= pts[0][0]) return pts[0][1];
+        if (y >= pts[pts.length - 1][0]) return pts[pts.length - 1][1];
+        for (var i = 0; i < pts.length - 1; i++) {
+          if (y >= pts[i][0] && y <= pts[i + 1][0]) {
+            var t = (y - pts[i][0]) / (pts[i + 1][0] - pts[i][0]);
+            t = t * t * (3 - 2 * t);
+            return pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t;
+          }
+        }
+        return pts[pts.length - 1][1];
+      }
+      /* 单位方向 (nx,ny,nz)(面朝 -z)→ 雕刻后头面点(以颅心为原点) */
+      function cmdSculpt(nx, ny, nz) {
+        var x = nx * 0.130 * cmdProf(CMD_WX, ny);
+        var y = ny * 0.131 * (ny < 0 ? 1 + 0.10 * cmdSstep(ny, -0.4, -0.9) : 1);
+        var z = nz * 0.124 * cmdProf(CMD_WZ, ny);
+        if (nz < 0) {   // 额面微平:真人额头不是球面
+          var band = cmdSstep(ny, 0.30, 0.50) * (1 - cmdSstep(ny, 0.70, 0.90));
+          z *= 1 - 0.05 * band;
+        }
+        if (nz > 0) z *= 1 - 0.07 * cmdSstep(nz, 0.5, 0.9);   // 脑后微平
+        var t, bump = 0;
+        t = Math.max(0, Math.abs(nx) * 0.677 - ny * 0.226 - nz * 0.700); bump += 0.0055 * Math.pow(t, 6);   // 颧骨
+        t = Math.max(0, Math.abs(nx) * 0.823 - ny * 0.566 - nz * 0.051); bump += 0.0045 * Math.pow(t, 6);   // 下颌角饱满
+        t = Math.max(0, -ny * 0.857 - nz * 0.514); bump += 0.006 * Math.pow(t, 4);                          // 下巴前突
+        return [x + nx * bump, y + ny * bump, z + nz * bump];
+      }
+      /* 雕刻颅面网格:单位球 64×48 逐顶点位移,单网格成头(无拼接缝) */
+      function buildCmdHead() {
+        var geo = new THREE.SphereGeometry(1, 64, 48);
+        var pa = geo.attributes.position;
+        var v = new THREE.Vector3();
+        for (var i = 0; i < pa.count; i++) {
+          v.fromBufferAttribute(pa, i).normalize();
+          var p = cmdSculpt(v.x, v.y, v.z);
+          pa.setXYZ(i, p[0], p[1], p[2]);
+        }
+        geo.computeVertexNormals();
+        var mesh = new THREE.Mesh(geo, mCmdSkin);
+        mesh.position.set(0, 0.135 * HB, 0);
+        mesh.castShadow = true;
+        head.add(mesh);
+      }
+      var mCrease = MARS.matStd(null, { color: 0x4a3423, roughness: 0.8 });        // 双眼皮折痕/唇角阴影
+      var mNostril = MARS.matStd(null, { color: 0x241610, roughness: 0.9 });       // 鼻孔
+      var mMole = MARS.matStd(null, { color: 0x2a1a10, roughness: 0.7 });          // 唇边痣
+      /* 指挥官写实材质组(只给指挥官,其余居民仍走上方共享材质):
+       * 头 = 三图皮肤(漫反射/粗糙度/凹凸)+ sheen 模拟次表面散射的
+       * 暖色绒光,自发光压到 0.05 保住明暗建模,不再是塑料玩具感;
+       * 小件(鼻/睑/颈)用同色系带毛孔 bump 的素材质;眼/唇/发见下 */
+      var mCmdSkin = null, mCmdSkinP = null, mCmdSkinW = null, mCmdLipM = null,
+        mCmdBrow = null, mCmdHairM = null, mCmdHairD = null, mCmdEyeBall = null,
+        mCmdIrisM = null, mCmdPupilM = null, mCmdCornea = null;
+      if (isCmd) {
+        var CT = cmdTextures();
+        mCmdSkin = new THREE.MeshPhysicalMaterial({
+          map: CT.face, roughnessMap: CT.rough, bumpMap: CT.bump, bumpScale: 0.5,
+          color: 0xffffff, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.38,
+          sheen: 0.5, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xff9a7a),
+          clearcoat: 0.04, clearcoatRoughness: 0.7,
+          emissive: 0xd6a075, emissiveIntensity: 0.05
+        });
+        mCmdSkinP = new THREE.MeshPhysicalMaterial({
+          color: skin, roughness: 0.5, metalness: 0.0, envMapIntensity: 0.42,
+          sheen: 0.55, sheenRoughness: 0.55, sheenColor: new THREE.Color(0xff9a7a),
+          bumpMap: CT.bump, bumpScale: 0.35,
+          emissive: skin, emissiveIntensity: 0.06
+        });
+        mCmdSkinW = new THREE.MeshPhysicalMaterial({
+          color: new THREE.Color(skin).lerp(new THREE.Color(0xd96a55), 0.38),
+          roughness: 0.46, metalness: 0.0, envMapIntensity: 0.42,
+          sheen: 0.7, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xff8a6a),
+          bumpMap: CT.bump, bumpScale: 0.35,
+          emissive: 0xc25a44, emissiveIntensity: 0.09
+        });
+        mCmdLipM = new THREE.MeshPhysicalMaterial({
+          color: 0x9a5a48, roughness: 0.36, metalness: 0.0, envMapIntensity: 0.5,
+          clearcoat: 0.4, clearcoatRoughness: 0.45,
+          sheen: 0.3, sheenRoughness: 0.5, sheenColor: new THREE.Color(0xff8a70),
+          emissive: 0x5a2c20, emissiveIntensity: 0.10
+        });
+        mCmdBrow = new THREE.MeshStandardMaterial({
+          map: CT.hair, bumpMap: CT.hair, bumpScale: 0.4,
+          color: 0xbfb8b0, roughness: 0.62, metalness: 0.0, envMapIntensity: 0.4
+        });
+        mCmdHairM = new THREE.MeshPhysicalMaterial({
+          map: CT.hair, bumpMap: CT.hair, bumpScale: 0.5,
+          color: 0xffffff, roughness: 0.46, metalness: 0.0, envMapIntensity: 0.7,
+          sheen: 0.45, sheenRoughness: 0.42, sheenColor: new THREE.Color(0x9a8a7a),
+          side: THREE.DoubleSide
+        });
+        if ('anisotropy' in mCmdHairM) { mCmdHairM.anisotropy = 0.55; mCmdHairM.anisotropyRotation = Math.PI / 2; }
+        mCmdHairD = mCmdHairM.clone(); mCmdHairD.color = new THREE.Color(0x6a6a6a); mCmdHairD.roughness = 0.58;
+        mCmdEyeBall = new THREE.MeshPhysicalMaterial({
+          color: 0xf3ede1, roughness: 0.08, metalness: 0.0, envMapIntensity: 1.3,
+          clearcoat: 1.0, clearcoatRoughness: 0.05,
+          emissive: 0x241d16, emissiveIntensity: 0.35
+        });
+        mCmdIrisM = new THREE.MeshStandardMaterial({
+          map: CT.iris, transparent: true, roughness: 0.22, metalness: 0.0, envMapIntensity: 0.9
+        });
+        mCmdPupilM = MARS.matStd(null, { color: 0x060505, roughness: 0.35, envMapIntensity: 0.6 });
+        mCmdCornea = new THREE.MeshPhysicalMaterial({
+          color: 0xffffff, transparent: true, opacity: 0.15, depthWrite: false,
+          roughness: 0.03, metalness: 0.0, envMapIntensity: 1.6,
+          clearcoat: 1.0, clearcoatRoughness: 0.03
+        });
+      }
+      /* 指挥官一侧眼+眉(写实版):眼球按真人收敛(更小、更扁,不再
+       * 圆瞪);虹膜 = 贴合眼球曲面的纤维贴图穹片(中心挖空)+ 其后
+       * 真瞳孔片,外覆透明角膜穹顶(独立高光 + 微微前凸,湿润感来
+       * 自它);上眼睑压低盖住虹膜上缘、下睑微抬,眼裂呈杏仁形;
+       * 眉 = 五段细发胶囊沿眉骨弧度收分(内粗外细,半径不到旧版
+       * 一半),眉位按自拍下移贴近眉弓,深度按新眉位曲面重算 */
+      function buildCmdEyeSide(s) {
+        var ex = s * 0.044;
+        var eyeW = sph(mCmdEyeBall, 0.0168, ex, 0.150, -0.1090);
+        eyeW.scale.set(1.06, 0.80, 0.62); eyeW.castShadow = false;
+        head.add(eyeW);
+        /* 虹膜穹片:与眼球同曲率的球冠,UV 按平面投影重映射到虹膜图 */
+        var irisGeo = new THREE.SphereGeometry(0.0168, 28, 10, 0, Math.PI * 2, 0, 0.53);
+        irisGeo.rotateX(-Math.PI / 2);
+        var ip = irisGeo.attributes.position, iuv = irisGeo.attributes.uv;
+        for (var ii = 0; ii < ip.count; ii++) {
+          iuv.setXY(ii, 0.5 + ip.getX(ii) / 0.0172, 0.5 + ip.getY(ii) / 0.0172);
+        }
+        var iris = new THREE.Mesh(irisGeo, mCmdIrisM);
+        iris.scale.set(1.06, 0.80, 0.62);
+        iris.position.set(ex, 0.150, -0.1095);
+        iris.castShadow = false; iris.renderOrder = 1;
+        head.add(iris);
+        var pupil = new THREE.Mesh(new THREE.CircleGeometry(0.0026, 24), mCmdPupilM);
+        pupil.rotation.y = Math.PI;
+        pupil.position.set(ex, 0.150, -0.1193); pupil.castShadow = false;
+        head.add(pupil);
+        /* 角膜:透明穹顶,前面比眼球凸出约 2.4mm(模型尺度),高光独立 */
+        var corneaGeo = new THREE.SphereGeometry(0.0125, 24, 12, 0, Math.PI * 2, 0, 0.95);
+        corneaGeo.rotateX(-Math.PI / 2);
+        var cornea = new THREE.Mesh(corneaGeo, mCmdCornea);
+        cornea.position.set(ex, 0.150, -0.1093); cornea.castShadow = false;
+        cornea.renderOrder = 2;
+        head.add(cornea);
+        var glint = sph(mEyeW, 0.0019, ex + 0.0032, 0.1535, -0.1224);
+        glint.castShadow = false;
+        head.add(glint);
+        var lidUp = sph(mCmdSkinP, 0.0180, ex, 0.1570, -0.1105);
+        lidUp.scale.set(1.10, 0.56, 0.60);
+        lidUp.rotation.x = -0.10; lidUp.rotation.y = -s * 0.08;
+        head.add(lidUp);
+        var crease = cap(mCrease, 0.0016, 0.023, ex, 0.1638, -0.1125);
+        crease.rotation.z = Math.PI / 2; crease.rotation.y = -s * 0.12;
+        crease.castShadow = false;
+        head.add(crease);
+        var lidLo = sph(mCmdSkinW, 0.0155, ex, 0.1406, -0.1115);
+        lidLo.scale.set(1.02, 0.38, 0.55); lidLo.castShadow = false;
+        head.add(lidLo);
+        var lash = cap(mLash, 0.0022, 0.020, ex, 0.1528, -0.1188);
+        lash.rotation.z = Math.PI / 2; lash.castShadow = false;
+        head.add(lash);
+        /* 眉:五段收分 [x, y, z, 半径, 外倾角, 绕脸角](深度已离线重算) */
+        var browSegs = [
+          [0.020, 0.1728, -0.1127, 0.0070, 0.128, 0.05],
+          [0.034, 0.1746, -0.1098, 0.0066, 0.043, 0.12],
+          [0.048, 0.1752, -0.1060, 0.0058, -0.077, 0.22],
+          [0.061, 0.1742, -0.1012, 0.0048, -0.215, 0.34],
+          [0.072, 0.1718, -0.0971, 0.0038, -0.30, 0.46]
+        ];
+        browSegs.forEach(function (bs) {
+          var seg = cap(mCmdBrow, bs[3], 0.011, s * bs[0], bs[1], bs[2]);
+          seg.rotation.z = Math.PI / 2 + s * bs[4];
+          seg.rotation.y = -s * bs[5];
+          seg.castShadow = false;
+          head.add(seg);
+        });
+      }
+      /* 指挥官眉弓:眉骨横脊,随新眉位整体下移,中段 + 两侧斜段贴合头面弧度 */
+      function buildCmdRidge() {
+        var rc = cap(mCmdSkinP, 0.0125, 0.024, 0, 0.1688, -0.1138);
+        rc.rotation.z = Math.PI / 2; rc.scale.set(1, 1, 0.55);
+        head.add(rc);
+        [-1, 1].forEach(function (s) {
+          var rs = cap(mCmdSkinP, 0.0120, 0.018, s * 0.047, 0.1698, -0.1075);
+          rs.rotation.z = Math.PI / 2; rs.rotation.y = -s * 0.30; rs.scale.set(1, 1, 0.55);
+          head.add(rs);
+        });
+      }
+      /* 指挥官鼻:鼻梁斜桥 + 宽鼻头 + 鼻翼 + 鼻孔 + 鼻小柱,全立体;
+       * 写实化:按自拍鼻翼再放宽,鼻头/鼻翼用暖透材质(薄皮肤透光) */
+      function buildCmdNose() {
+        var dorsum = cap(mCmdSkinP, 0.0095, 0.036, 0, 0.1255, -0.1185);
+        dorsum.rotation.x = 0.34;
+        head.add(dorsum);
+        var tip = sph(mCmdSkinW, 0.0155, 0, 0.0995, -0.1255);
+        tip.scale.set(1.30, 0.92, 1.02);
+        head.add(tip);
+        [-1, 1].forEach(function (s) {
+          var ala = sph(mCmdSkinW, 0.0104, s * 0.0212, 0.0905, -0.1175);
+          ala.scale.set(1.0, 0.82, 1.18);
+          head.add(ala);
+          var nos = sph(mNostril, 0.0043, s * 0.0116, 0.0842, -0.1200);
+          nos.scale.set(1.25, 0.5, 0.9); nos.rotation.y = -s * 0.35; nos.castShadow = false;
+          head.add(nos);
+        });
+        var col = cap(mCmdSkinW, 0.0038, 0.006, 0, 0.0868, -0.1210);
+        col.rotation.x = 0.7; col.castShadow = false;
+        head.add(col);
+      }
+      /* 指挥官唇:宽口/上唇/饱满下唇/唇线/唇角/人中脊 + 左唇边痣;
+       * 写实化:口宽按自拍再放宽,上唇收薄,唇色改低饱和润唇材质 */
+      function buildCmdLips() {
+        var lipUp = sph(mCmdLipM, 0.0175, 0, 0.0708, -0.1075);
+        lipUp.scale.set(1.80, 0.32, 0.62); lipUp.castShadow = false;
+        head.add(lipUp);
+        var lipLo = sph(mCmdLipM, 0.0160, 0, 0.0588, -0.1005);
+        lipLo.scale.set(1.58, 0.52, 0.70); lipLo.castShadow = false;
+        head.add(lipLo);
+        var line = cap(mLash, 0.0024, 0.036, 0, 0.0648, -0.1130);
+        line.rotation.z = Math.PI / 2; line.castShadow = false;
+        head.add(line);
+        [-1, 1].forEach(function (s) {
+          var corner = sph(mLash, 0.0026, s * 0.0325, 0.0650, -0.1035);
+          corner.scale.set(1, 0.8, 0.6); corner.castShadow = false;
+          head.add(corner);
+          var phil = cap(mCmdSkinP, 0.0028, 0.006, s * 0.0058, 0.0790, -0.1138);
+          phil.rotation.x = 0.12; phil.castShadow = false;
+          head.add(phil);
+        });
+        var mole = sph(mMole, 0.0032, 0.052, 0.082, -0.1062);
+        mole.scale.set(1, 1, 0.55); mole.castShadow = false;
+        head.add(mole);
+      }
+      /* 指挥官胡茬:数百根真实小锥体长在雕刻曲面上(下巴/下颌密、
+       * 颊下疏、唇上淡),逐根按曲面法线定向、长度随机(定种子,
+       * 每次打开一致)。不是贴图、不是半透明色块。 */
+      function buildCmdStubble() {
+        var seed = 1234567;
+        function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+        var stubGeo = new THREE.ConeGeometry(0.0010, 0.0038, 5);
+        stubGeo.translate(0, 0.0014, 0);
+        var stubMat = new THREE.MeshStandardMaterial({ color: 0x2c2019, roughness: 1.0, metalness: 0 });
+        var inst = new THREE.InstancedMesh(stubGeo, stubMat, 900);
+        var mtx = new THREE.Matrix4(), qt = new THREE.Quaternion();
+        var up = new THREE.Vector3(0, 1, 0), nv = new THREE.Vector3(), pv = new THREE.Vector3(), sv = new THREE.Vector3();
+        var placed = 0, guard = 0;
+        while (placed < 780 && guard++ < 30000) {
+          var ny, ph, dens, band = false;
+          if (rnd() < 0.22) { ny = -0.485 + rnd() * 0.08; ph = (rnd() * 2 - 1) * 0.55; dens = 0.5; band = true; }
+          else {
+            ny = -0.99 + rnd() * 0.57; ph = (rnd() * 2 - 1) * 1.85;
+            dens = (Math.abs(ph) < 0.9 && ny < -0.55) ? 0.85 : (ny < -0.5 ? 0.45 : 0.3);
+          }
+          if (rnd() > dens) continue;
+          var s2 = Math.sqrt(Math.max(0, 1 - ny * ny));
+          var p = cmdSculpt(s2 * Math.sin(ph), ny, -s2 * Math.cos(ph));
+          var hx = p[0], hy = p[1] + 0.135, hz = p[2];
+          if (band && Math.abs(hx) > 0.028) continue;
+          var ex = hx / 0.037, ey = (hy - 0.0648) / 0.0145;
+          if (ex * ex + ey * ey < 1) continue;                       // 避开唇部
+          if (hy > 0.0805 && Math.abs(hx) < 0.028) continue;        // 避开鼻下
+          nv.set(p[0] / 0.0188, p[1] / 0.0188, p[2] / 0.0146);      // 椭球面法线近似
+          nv.x += (rnd() - 0.5) * 0.35; nv.z += (rnd() - 0.5) * 0.35;
+          nv.normalize();
+          qt.setFromUnitVectors(up, nv);
+          pv.set(hx + nv.x * 0.0004, hy + nv.y * 0.0004, hz + nv.z * 0.0004);
+          sv.set(1, 0.7 + rnd() * 0.65, 1);
+          inst.setMatrixAt(placed++, mtx.compose(pv, qt, sv));
+        }
+        inst.count = placed;
+        inst.instanceMatrix.needsUpdate = true;
+        inst.castShadow = false; inst.receiveShadow = false;
+        head.add(inst);
+      }
+      /* 指挥官短发:发际线参数化的雕刻发壳(前额平直刘海线、鬓角
+       * 微收、两侧贴头下压到耳上、脑后收至颈上)+ 发际线一排刘海
+       * 发束 + 耳前鬓角,全部 3D 几何 */
+      function cmdThetaEdge(phi) {
+        var a = phi > Math.PI ? Math.PI * 2 - phi : phi;
+        var pts = [[0, 1.00], [0.5, 0.94], [1.2, 1.30], [1.5708, 1.50], [2.2, 1.42], [3.1416, 1.28]];
+        var th = cmdProf(pts, a);
+        if (a < 1.0) th += (0.018 * Math.sin(a * 26) + 0.010 * Math.sin(a * 57 + 1.3)) * (1 - a);   // 发际线自然微锯齿
+        return th;
+      }
+      function cmdHairPoint(phi, th, sc, lf) {
+        sc = sc || 1.028; lf = (lf === undefined ? 0.0035 : lf);
+        var st = Math.sin(th);
+        var d = [st * Math.sin(phi), Math.cos(th), -st * Math.cos(phi)];
+        var p = cmdSculpt(d[0], d[1], d[2]);
+        return [p[0] * sc + d[0] * lf, p[1] * sc + d[1] * lf + 0.135, p[2] * sc + d[2] * lf];
+      }
+      /* 指挥官短发(写实版):双层发壳(外层发丝流向图 + 内层深色错相
+       * 壳,发际线处有真实厚度与层次)+ 前发际线细发束加密 + 头顶
+       * 顺流向的短发束 + 鬓角,不再是光滑单壳 */
+      function buildCmdHair() {
+        var NU = 96, NV = 16;
+        function makeShell(sc, lf, uOff, mat, shadow) {
+          var pos = [], uvA = [], idx = [];
+          for (var i = 0; i <= NV; i++) {
+            for (var j = 0; j <= NU; j++) {
+              var phi = j / NU * Math.PI * 2;
+              var hp = cmdHairPoint(phi, cmdThetaEdge(phi) * i / NV, sc, lf);
+              pos.push(hp[0], hp[1], hp[2]);
+              uvA.push(j / NU * 6 + uOff, i / NV * 1.5);
+            }
+          }
+          for (var a = 0; a < NV; a++) {
+            for (var b = 0; b < NU; b++) {
+              var q = a * (NU + 1) + b, r = q + 1, c = q + NU + 1, d2 = c + 1;
+              idx.push(q, r, d2, q, d2, c);
+            }
+          }
+          var geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+          geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvA, 2));
+          geo.setIndex(idx);
+          geo.computeVertexNormals();
+          var mesh = new THREE.Mesh(geo, mat);
+          mesh.castShadow = !!shadow;
+          return mesh;
+        }
+        head.add(makeShell(1.014, 0.0015, 2.7, mCmdHairD, false));   // 内层:深色错相
+        head.add(makeShell(1.028, 0.0035, 0, mCmdHairM, true));      // 外层:发丝图
+        var seed = 987654;
+        function rnd2() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+        /* 刘海发束:沿前发际线一排细发束,发梢参差(定种子) */
+        for (var k = 0; k <= 29; k++) {
+          var phi2 = -0.98 + k * (1.96 / 29);
+          var thE = cmdThetaEdge(phi2 < 0 ? phi2 + Math.PI * 2 : phi2) + 0.02;
+          var base = cmdHairPoint(phi2, thE);
+          var st2 = Math.sin(thE);
+          var tx = Math.cos(thE) * Math.sin(phi2), ty = -st2, tz = -Math.cos(thE) * Math.cos(phi2);
+          var L = 0.011 + rnd2() * 0.008;
+          var strand = cap(mCmdHairM, 0.0038, L, base[0] + tx * L * 0.3, base[1] + ty * L * 0.3, base[2] + tz * L * 0.3);
+          var dirV = new THREE.Vector3(tx + st2 * Math.sin(phi2) * 0.3, ty + Math.cos(thE) * 0.3, tz - st2 * Math.cos(phi2) * 0.3).normalize();
+          strand.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dirV);
+          strand.castShadow = false;
+          head.add(strand);
+        }
+        /* 头顶发束:顺头发生长方向(自前上向后)贴壳短束,打破光面 */
+        var upV = new THREE.Vector3(0, 1, 0);
+        for (var t2 = 0; t2 < 22; t2++) {
+          var phi3 = -1.15 + rnd2() * 2.3;
+          var th3 = cmdThetaEdge(phi3 < 0 ? phi3 + Math.PI * 2 : phi3) * (0.35 + rnd2() * 0.4);
+          var pA = cmdHairPoint(phi3, th3), pB = cmdHairPoint(phi3, th3 + 0.07);
+          var dirT = new THREE.Vector3(pB[0] - pA[0], pB[1] - pA[1], pB[2] - pA[2]).normalize();
+          var L2 = 0.016 + rnd2() * 0.012;
+          var tuft = cap(mCmdHairM, 0.0040, L2, pA[0] + dirT.x * L2 * 0.3, pA[1] + dirT.y * L2 * 0.3 + 0.0012, pA[2] + dirT.z * L2 * 0.3);
+          tuft.quaternion.setFromUnitVectors(upV, dirT);
+          tuft.castShadow = false;
+          head.add(tuft);
+        }
+        /* 鬓角:耳前一小束短发贴着颊侧 */
+        [-1, 1].forEach(function (s) {
+          var sb = cap(mCmdHairM, 0.0058, 0.020, s * 0.1335, 0.1345, -0.016);
+          sb.scale.set(0.5, 1, 0.9); sb.rotation.x = 0.10;
+          head.add(sb);
+        });
+      }
+
       /* —— 头:卵形颅 + 下颌 + 立体五官 + 发型 —— */
       var head = new THREE.Group();
       head.position.set(0, TY + 0.70, 0);
       g.add(head);
-      head.add(cylV(mSkin, 0.050, 0.062, 0.17, 0, 0.0, 0));
-      var skull = sph(mSkin, 0.125 * HB, 0, 0.135 * HB, 0);
-      skull.scale.set(isCmd ? 1.04 : 0.94, isCmd ? 1.05 : 1.10, 0.99);   // 指挥官:更宽更圆的脸型
-      head.add(skull);
-      var jaw = sph(mSkin, 0.096 * HB, 0, 0.052 * HB, -0.016 * HB);
-      jaw.scale.set(isCmd ? 1.05 : 0.88, isCmd ? 0.86 : 0.78, 0.92);      // 指挥官:下颌更饱满圆润
-      head.add(jaw);
+      head.add(cylV(isCmd ? mCmdSkinP : mSkin, 0.050, 0.062, 0.17, 0, 0.0, 0));
+      if (isCmd) {
+        buildCmdHead();   // 指挥官:整头雕刻网格(脸型/颧骨/下颌/下巴一体成型)
+      } else {
+        var skull = sph(mSkin, 0.125 * HB, 0, 0.135 * HB, 0);
+        skull.scale.set(0.94, 1.10, 0.99);
+        head.add(skull);
+        var jaw = sph(mSkin, 0.096 * HB, 0, 0.052 * HB, -0.016 * HB);
+        jaw.scale.set(0.88, 0.78, 0.92);
+        head.add(jaw);
+      }
       var mPupil = MARS.matStd(null, { color: 0x0a0a0a, roughness: 0.2 });
       var mLash = MARS.matStd(null, { color: 0x1a1210, roughness: 0.6 });
       var mBlush = new THREE.MeshStandardMaterial({
         color: 0xd97a5e, roughness: 0.7, transparent: true, opacity: 0.30,
         emissive: 0xb34a34, emissiveIntensity: 0.12, depthWrite: false
       });
+      /* 五官一律直接挂 head:指挥官走 buildCmd* 立体五官,其余居民
+       * 走下方通用件。旧「脸壳贴图 + 隐藏五官」逻辑已整段删除。 */
+      var FP = head;
       [-1, 1].forEach(function (s) {
-        var eyeW = sph(mEyeW, 0.0175 * HB, s * 0.044 * HB, 0.150 * HB, -0.104 * HB);
-        eyeW.scale.set(1, 1, 0.55); eyeW.castShadow = false;
-        head.add(eyeW);
-        var iris = sph(mIris, 0.0095 * HB, s * 0.044 * HB, 0.150 * HB, -0.118 * HB);
-        iris.castShadow = false;
-        head.add(iris);
-        var pupil = sph(mPupil, 0.0048 * HB, s * 0.044 * HB, 0.150 * HB, -0.1255 * HB);
-        pupil.castShadow = false;
-        head.add(pupil);
-        var glint = sph(mEyeW, 0.0028 * HB, s * 0.044 * HB + 0.004 * HB, 0.155 * HB, -0.1275 * HB);
-        glint.castShadow = false;
-        head.add(glint);
-        /* 上睫毛线:沿眼球上缘的一道细弧,眼睛立刻有了神 */
-        var lash = cap(mLash, 0.0032 * HB, 0.020 * HB, s * 0.044 * HB, 0.1655 * HB, -0.113 * HB);
-        lash.rotation.z = Math.PI / 2;
-        lash.castShadow = false;
-        head.add(lash);
-        var brow = cap(mHair, (isCmd ? 0.0105 : 0.0065) * HB, (isCmd ? 0.034 : 0.020) * HB, s * 0.045 * HB, (isCmd ? 0.181 : 0.184) * HB, -0.110 * HB);
-        brow.rotation.z = Math.PI / 2;
-        head.add(brow);
-        /* 颧骨:面颊最宽处的微微隆起,侧光下脸型立刻立体 */
-        var cheek = sph(mSkin, (isCmd ? 0.037 : 0.031) * HB, s * (isCmd ? 0.077 : 0.070) * HB, (isCmd ? 0.098 : 0.104) * HB, -0.080 * HB);
-        cheek.scale.set(1.0, 0.72, 0.72);
-        head.add(cheek);
-        /* 腮红:极淡的玫瑰色(次表面散射的血色感),女队员/女孩更明显 */
-        if (kind !== 'man') {
-          var blush = sph(mBlush, 0.026 * HB, s * 0.066 * HB, 0.098 * HB, -0.094 * HB);
-          blush.scale.set(1.0, 0.7, 0.4); blush.castShadow = false;
-          head.add(blush);
+        if (isCmd) {
+          buildCmdEyeSide(s);   // 指挥官:立体眼睑/虹膜/浓直眉(曲面标定)
+        } else {
+          var eyeW = sph(mEyeW, 0.0175 * HB, s * 0.044 * HB, 0.150 * HB, -0.104 * HB);
+          eyeW.scale.set(1, 1, 0.55); eyeW.castShadow = false;
+          FP.add(eyeW);
+          var iris = sph(mIris, 0.0095 * HB, s * 0.044 * HB, 0.150 * HB, -0.118 * HB);
+          iris.castShadow = false;
+          FP.add(iris);
+          var pupil = sph(mPupil, 0.0048 * HB, s * 0.044 * HB, 0.150 * HB, -0.1255 * HB);
+          pupil.castShadow = false;
+          FP.add(pupil);
+          var glint = sph(mEyeW, 0.0028 * HB, s * 0.044 * HB + 0.004 * HB, 0.155 * HB, -0.1275 * HB);
+          glint.castShadow = false;
+          FP.add(glint);
+          /* 上睫毛线:沿眼球上缘的一道细弧,眼睛立刻有了神 */
+          var lash = cap(mLash, 0.0032 * HB, 0.020 * HB, s * 0.044 * HB, 0.1655 * HB, -0.113 * HB);
+          lash.rotation.z = Math.PI / 2;
+          lash.castShadow = false;
+          FP.add(lash);
+          var brow = cap(mHair, 0.0065 * HB, 0.020 * HB, s * 0.045 * HB, 0.184 * HB, -0.110 * HB);
+          brow.rotation.z = Math.PI / 2;
+          FP.add(brow);
+          /* 颧骨:面颊最宽处的微微隆起,侧光下脸型立刻立体 */
+          var cheek = sph(mSkin, 0.031 * HB, s * 0.070 * HB, 0.104 * HB, -0.080 * HB);
+          cheek.scale.set(1.0, 0.72, 0.72);
+          FP.add(cheek);
+          /* 腮红:极淡的玫瑰色(次表面散射的血色感),女队员/女孩更明显 */
+          if (kind !== 'man') {
+            var blush = sph(mBlush, 0.026 * HB, s * 0.066 * HB, 0.098 * HB, -0.094 * HB);
+            blush.scale.set(1.0, 0.7, 0.4); blush.castShadow = false;
+            head.add(blush);
+          }
         }
-        var ear = sph(mSkinWarm, 0.027 * HB, s * 0.117 * HB, 0.115 * HB, 0.002 * HB);
+        var ear = sph(isCmd ? mCmdSkinW : mSkinWarm, 0.027 * HB, s * (isCmd ? 0.1330 : 0.117 * HB), 0.115 * HB, 0.002 * HB);
         ear.scale.set(0.45, 1.0, 0.75);
         head.add(ear);
-        var earIn = sph(mSkinWarm, 0.013 * HB, s * 0.126 * HB, 0.115 * HB, -0.002 * HB);
+        var earIn = sph(isCmd ? mCmdSkinW : mSkinWarm, 0.013 * HB, s * (isCmd ? 0.1420 : 0.126 * HB), 0.115 * HB, -0.002 * HB);
         earIn.scale.set(0.3, 0.8, 0.6); earIn.castShadow = false;
         head.add(earIn);
       });
-      /* 眉弓:眉骨的一道横脊,眼窝有了深度 */
-      var browRidge = cap(mSkin, 0.013 * HB, 0.088 * HB, 0, 0.172 * HB, -0.098 * HB);
-      browRidge.rotation.z = Math.PI / 2;
-      browRidge.scale.set(1, 1, 0.62);
-      head.add(browRidge);
-      /* 鼻:鼻梁(斜桥)+ 鼻尖 + 鼻翼,鼻尖/鼻翼用暖肤色(薄皮肤透光) */
-      var noseBridge = cap(mSkin, 0.0085 * HB, 0.034 * HB, 0, 0.130 * HB, -0.110 * HB);
-      noseBridge.rotation.x = 0.30;
-      head.add(noseBridge);
-      var nose = sph(mSkinWarm, 0.0145 * HB, 0, 0.100 * HB, -0.122 * HB);
-      nose.scale.set(isCmd ? 1.05 : 0.85, 1.05, 0.95);   // 指挥官:鼻头更宽厚
-      head.add(nose);
-      [-1, 1].forEach(function (s) {
-        var ala = sph(mSkinWarm, 0.0082 * HB, s * (isCmd ? 0.0165 : 0.0135) * HB, 0.091 * HB, -0.116 * HB);
-        ala.castShadow = false;
-        head.add(ala);
-      });
-      /* 唇:上唇(薄)+ 下唇(厚,更润)+ 唇线,告别一整块色斑 */
-      var lipUp = sph(mLip, 0.0175 * HB, 0, 0.0705 * HB, -0.108 * HB);
-      lipUp.scale.set(isCmd ? 1.45 : 1.28, 0.30, 0.55); lipUp.castShadow = false;
-      head.add(lipUp);
-      var lipLo = sph(mLip, 0.0155 * HB, 0, 0.0585 * HB, -0.106 * HB);
-      lipLo.scale.set(isCmd ? 1.22 : 1.05, 0.44, 0.62); lipLo.castShadow = false;
-      head.add(lipLo);
-      /* 指挥官淡胡茬:唇上与下巴极淡的青影(半透明,不抢脸) */
       if (isCmd) {
-        var mStubble = new THREE.MeshStandardMaterial({
-          color: 0x4a3626, roughness: 0.9, transparent: true, opacity: 0.16, depthWrite: false
+        buildCmdRidge();    // 眉弓(贴合曲面的三段横脊)
+        buildCmdNose();     // 鼻梁/宽鼻头/鼻翼/鼻孔/鼻小柱
+        buildCmdLips();     // 宽口/双唇/唇线/唇角/人中/唇边痣
+        buildCmdStubble();  // 胡茬:数百根真实小锥体长在下颌曲面上
+      } else {
+        /* 眉弓:眉骨的一道横脊,眼窝有了深度 */
+        var browRidge = cap(mSkin, 0.013 * HB, 0.088 * HB, 0, 0.172 * HB, -0.098 * HB);
+        browRidge.rotation.z = Math.PI / 2;
+        browRidge.scale.set(1, 1, 0.62);
+        FP.add(browRidge);
+        /* 鼻:鼻梁(斜桥)+ 鼻尖 + 鼻翼,鼻尖/鼻翼用暖肤色(薄皮肤透光) */
+        var noseBridge = cap(mSkin, 0.0085 * HB, 0.034 * HB, 0, 0.130 * HB, -0.110 * HB);
+        noseBridge.rotation.x = 0.30;
+        FP.add(noseBridge);
+        var nose = sph(mSkinWarm, 0.0145 * HB, 0, 0.100 * HB, -0.122 * HB);
+        nose.scale.set(0.85, 1.05, 0.95);
+        FP.add(nose);
+        [-1, 1].forEach(function (s) {
+          var ala = sph(mSkinWarm, 0.0082 * HB, s * 0.0135 * HB, 0.091 * HB, -0.116 * HB);
+          ala.castShadow = false;
+          FP.add(ala);
         });
-        var stub1 = sph(mStubble, 0.020 * HB, 0, 0.081 * HB, -0.103 * HB);
-        stub1.scale.set(1.35, 0.5, 0.45); stub1.castShadow = false;
-        head.add(stub1);
-        var stub2 = sph(mStubble, 0.024 * HB, 0, 0.030 * HB, -0.060 * HB);
-        stub2.scale.set(1.1, 0.62, 0.6); stub2.castShadow = false;
-        head.add(stub2);
+        /* 唇:上唇(薄)+ 下唇(厚,更润)+ 唇线,告别一整块色斑 */
+        var lipUp = sph(mLip, 0.0175 * HB, 0, 0.0705 * HB, -0.108 * HB);
+        lipUp.scale.set(1.28, 0.30, 0.55); lipUp.castShadow = false;
+        FP.add(lipUp);
+        var lipLo = sph(mLip, 0.0155 * HB, 0, 0.0585 * HB, -0.106 * HB);
+        lipLo.scale.set(1.05, 0.44, 0.62); lipLo.castShadow = false;
+        FP.add(lipLo);
+        var mouthLine = cap(mLash, 0.0026 * HB, 0.020 * HB, 0, 0.0645 * HB, -0.1135 * HB);
+        mouthLine.rotation.z = Math.PI / 2;
+        mouthLine.castShadow = false;
+        FP.add(mouthLine);
+        /* 下巴:颌底的圆润收尾,和下颌椭球衔接成完整的下半脸 */
+        var chin = sph(mSkin, 0.027 * HB, 0, 0.026 * HB, -0.058 * HB);
+        chin.scale.set(0.92, 0.72, 0.82);
+        head.add(chin);
       }
-      var mouthLine = cap(mLash, 0.0026 * HB, 0.020 * HB, 0, 0.0645 * HB, -0.1135 * HB);
-      mouthLine.rotation.z = Math.PI / 2;
-      mouthLine.castShadow = false;
-      head.add(mouthLine);
-      /* 下巴:颌底的圆润收尾,和下颌椭球衔接成完整的下半脸 */
-      var chin = sph(mSkin, 0.027 * HB, 0, 0.026 * HB, -0.058 * HB);
-      chin.scale.set(0.92, 0.72, 0.82);
-      head.add(chin);
       /* 指挥官喉结(成年男性特征) */
       if (kind === 'man') {
         var adam = sph(mSkin, 0.011, 0, -0.055, -0.048);
         adam.scale.set(0.8, 1.0, 0.6); adam.castShadow = false;
         head.add(adam);
       }
+      if (isCmd) {
+        buildCmdHair();   // 指挥官:发际线参数化雕刻发壳 + 刘海发束 + 鬓角
+      } else {
       var hairMesh = new THREE.Mesh(
         new THREE.SphereGeometry(0.133 * HB, 28, 18, 0, Math.PI * 2, 0, kind === 'woman' ? 1.78 : 1.66), mHair);
       hairMesh.position.set(0, 0.134 * HB, 0.014 * HB);
@@ -335,20 +870,6 @@
       hairMesh.scale.set(0.97, 1.10, 1.0);
       hairMesh.castShadow = true;
       head.add(hairMesh);
-      if (isCmd) {
-        /* 站长发型:整齐短黑发 —— 发际线前压成平直刘海沿 + 两侧
-         * 鬓角短贴耳上,不再是光滑半球帽 */
-        hairMesh.scale.set(1.03, 1.06, 1.03);
-        hairMesh.rotation.x = 0.34;
-        var fringe = cap(mHair, 0.016 * HB, 0.105 * HB, 0, 0.207 * HB, -0.098 * HB);
-        fringe.rotation.z = Math.PI / 2;
-        fringe.scale.set(1, 1, 0.55);
-        head.add(fringe);
-        [-1, 1].forEach(function (s) {
-          var sideHair = sph(mHair, 0.030 * HB, s * 0.121 * HB, 0.155 * HB, 0.006 * HB);
-          sideHair.scale.set(0.38, 1.15, 0.95);
-          head.add(sideHair);
-        });
       }
       if (kind === 'woman') {
         var tail = cap(mHair, 0.034, 0.17, 0, 0.03, 0.140);
