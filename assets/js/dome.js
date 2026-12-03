@@ -1,7 +1,7 @@
 /* ============================================================
  * 火星基地 · dome.js
  * MAYFLOWER —— 人类第一个外星定居点(多穹顶集群):
- *   · 主枢纽穹顶 hub(0,0)R11  —— 全息台/地球树/环凳/信息屏/南气闸
+ *   · 主枢纽穹顶 hub(0,0)R11  —— 全息台/地球树/环凳/信息屏(南侧旧气闸已拆除,唯一出口经宇航服维护间气阀)
  *   · 居住穹顶 hab(-19.5,13.5)R8.5 —— 由 living.js 填充
  *   · 图书穹顶 lib(25,10)R7   —— 由 library.js 填充
  *   · 影院穹顶 cin(0,-36)R8.5 —— 由 cinema.js 填充(南移 9m 让餐厅廊)
@@ -10,7 +10,7 @@
  *   · 运动馆 gym(-29.8,-8.5)R8.5 —— 由 gym.js 填充(低重力运动馆,枢纽直达拱廊)
  *   · 实验室 lab(28,-8)R6.5 —— 由 lab.js 填充(工作区:样本分析/无尘室/冷藏库,
  *     与温室、图书馆直连拱廊 + 枢纽放射支廊;另有居住→维修车间气密连廊)
- *   · 十一条透明拱廊连接 + 22 个门框 + 南侧主气闸(栈桥)
+ *   · 十一条透明拱廊连接 + 22 个门框(枢纽对外唯一出口:宇航服维护间气阀,facilities.js)
  *   · 西侧三区再规划:hab/gym/dine 间距 6~7m,各有枢纽径向直达廊
  *   · 科技感穹壳:低反射玻璃 + 蜂窝地板 + 裙环灯带(无内部支撑架,空间通透)
  * 导出 MARS.ZONES(第一人称可行走区域)
@@ -57,12 +57,14 @@
     var dome = { group: group };
 
     /* ================= 气阀门注册表 =================
-     * 拱廊两端 8 扇感应滑门(kind:'portal')+ 主气闸内门('inner')/
-     * 外门('outer')。门对象:{x,z,kind,open(0..1),ctl(强制目标|null),
-     * panelL/R,baseLX/RX,lampMat}。dome.update 每帧按感应/强制驱动
-     * 开合;碰撞在 utils.js 的 hitObstacle 里读 ZONES.doors。
-     * 规则:室内门对人/机器人/宠物都感应开启;气闸外门只认人/机器人
-     * (宠物不触发、且永远被挡——宠物不出舱)。 */
+     * 拱廊两端感应滑门(kind:'portal')+ 宇航服维护间气阀内阀
+     * ('inner',key suitIn)/ 外阀('outer',key suitOut,由
+     * facilities.js 登记)。门对象:{x,z,kind,open(0..1),ctl(强制
+     * 目标|null),panelL/R,baseLX/RX,lampMat}。dome.update 每帧按
+     * 感应/强制驱动开合;碰撞在 utils.js 的 hitObstacle 里读
+     * ZONES.doors。规则:室内门对人/机器人/宠物都感应开启;气阀
+     * 外阀只认人/机器人(宠物不触发、且永远被挡——宠物不出舱)。
+     * 枢纽南侧旧主气闸已拆除,不再有枢纽直通舱外的门。 */
     var doorList = [];
     var doorByKey = {};
     function registerDoor(d) {
@@ -279,7 +281,7 @@
     (function buildHub() {
       var H = DOMES[0];
       /* 枢纽室内单独成组:主循环按相机距离整体显隐(远近分级),
-         穹壳/地板/吊灯/门/气闸都在 group 里,不受影响 */
+         穹壳/地板/吊灯/门都在 group 里,不受影响 */
       var hubInterior = new THREE.Group();
       group.add(hubInterior);
       dome.hubInterior = hubInterior;
@@ -653,150 +655,15 @@
       sealTubeEnd(tb.bx, tb.bz, yaw);
     });
 
-    /* ================= 南侧主气闸 + 栈桥 ================= */
-    var doorL, doorR, doorLightL, doorLightR;
-    (function buildAirlock() {
-      var air = new THREE.Group();
-      air.position.set(0, 0, 11.6);
-      group.add(air);
-      // 通道筒体(z 11.6 中心,长 5.6 → 覆盖 8.8..14.4,玻璃壳 R11 → 出入口)
-      var tube = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.15, 5.6, 24, 1, true), MARS.matLambert(T.metal, { side: THREE.DoubleSide }));
-      tube.rotation.x = Math.PI / 2;
-      tube.position.set(0, F + 1.35, 0);
-      tube.castShadow = true;
-      air.add(tube);
-      var apad = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.16, 5.6), MARS.matLambert(T.plate));
-      apad.position.set(0, F - 0.1, 0);
-      apad.receiveShadow = true;
-      air.add(apad);
-      [-1, 1].forEach(function (s) {
-        var strip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 5.0), MARS.matBasic(null, { color: 0x9fe0ff }));
-        strip.position.set(s * 1.92, F + 2.35, 0);
-        air.add(strip);
-      });
-
-      /* 内层主滑门(真开口框体 + 警示纹双扇,登记为气闸 inner 门) */
-      var doorZ = -2.55;
-      var frameParts = [];
-      [-1.79, 1.79].forEach(function (sx) {          // 立柱(开口宽 3.0)
-        var col = new THREE.Mesh(new THREE.BoxGeometry(0.58, 4.3, 0.5), mFrame);
-        col.position.set(sx, F + 2.15, doorZ + 0.42);
-        col.castShadow = true;
-        air.add(col);
-        frameParts.push(col);
-        var pocket = new THREE.Mesh(new THREE.BoxGeometry(1.5, 3.5, 0.56), mFrameDark);
-        pocket.position.set(sx > 0 ? 2.55 : -2.55, F + 1.85, doorZ + 0.42);
-        pocket.castShadow = true;
-        air.add(pocket);
-      });
-      var lintelIn = new THREE.Mesh(new THREE.BoxGeometry(4.16, 0.9, 0.5), mFrame);
-      lintelIn.position.set(0, F + 3.85, doorZ + 0.42);
-      lintelIn.castShadow = true;
-      air.add(lintelIn);
-      frameParts.push(lintelIn);
-      doorL = new THREE.Mesh(new THREE.BoxGeometry(1.5, 3.3, 0.2), MARS.matLambert(T.hazard));
-      doorL.position.set(-0.76, F + 1.85, doorZ);
-      doorR = doorL.clone();
-      doorR.position.x = 0.76;
-      doorL.castShadow = doorR.castShadow = true;
-      air.add(doorL, doorR);
-      var lampMatInner = new THREE.MeshBasicMaterial({ color: 0xff5545 });
-      doorLightL = lampMatInner; doorLightR = lampMatInner;
-      [-1.58, 1.58].forEach(function (x) {
-        var lamp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), lampMatInner);
-        lamp.position.set(x, F + 3.7, doorZ);
-        air.add(lamp);
-      });
-      registerDoor({
-        x: 0, z: 11.6 + doorZ, kind: 'inner', key: 'inner',
-        open: 0, ctl: null, target: 0,
-        panelL: doorL, panelR: doorR, baseLX: -0.76, baseRX: 0.76, travel: 1.5,
-        lampMat: lampMatInner
-      });
-      // 内门密封圈框(两面,与穿壳法兰垫圈同款)
-      [-0.29, 0.29].forEach(function (zo) {
-        var gfI = gasketFrame(3.0, 3.3);
-        gfI.position.set(0, F + 0.04, doorZ + 0.42 + zo);
-        air.add(gfI);
-      });
-      /* 欢迎牌 */
-      var signTex = (function () {
-        var c = document.createElement('canvas'); c.width = 256; c.height = 48;
-        var g = c.getContext('2d');
-        g.fillStyle = '#101418'; g.fillRect(0, 0, 256, 48);
-        g.fillStyle = '#8fd8f0'; g.font = 'bold 26px Consolas, monospace';
-        g.textAlign = 'center'; g.textBaseline = 'middle';
-        g.fillText('MAYFLOWER', 128, 26);
-        g.strokeStyle = '#8fd8f0'; g.lineWidth = 2; g.strokeRect(3, 3, 250, 42);
-        var t = new THREE.CanvasTexture(c);
-        t.magFilter = THREE.NearestFilter;
-        return t;
-      })();
-      var sign = new THREE.Mesh(
-        new THREE.PlaneGeometry(3.2, 0.6),
-        new THREE.MeshBasicMaterial({ map: signTex })
-      );
-      sign.position.set(0, F + 4.05, doorZ + 0.7);
-      air.add(sign);
-      frameParts.forEach(function (fp) { tag(fp, 'guide', '气闸大门 · 基地导览'); });
-      tag(doorL, 'guide', '气闸大门 · 基地导览');
-      tag(doorR, 'guide', '气闸大门 · 基地导览');
-      tag(sign, 'guide', '气闸大门 · 基地导览');
-
-      /* 外层门(真开口框体 + 双扇滑门,登记为气闸 outer 门)+ 栈桥坡道 */
-      [-1.65, 1.65].forEach(function (sx) {          // 立柱(开口宽 2.8)
-        var col = new THREE.Mesh(new THREE.BoxGeometry(0.5, 3.8, 0.4), mFrame);
-        col.position.set(sx, F + 1.9, 2.55);
-        col.castShadow = true;
-        air.add(col);
-        tag(col, 'guide', '气闸大门 · 基地导览');
-        var pocket = new THREE.Mesh(new THREE.BoxGeometry(1.4, 3.1, 0.52), mFrameDark);
-        pocket.position.set(sx > 0 ? 2.3 : -2.3, F + 1.55, 2.55);
-        pocket.castShadow = true;
-        air.add(pocket);
-      });
-      var lintelOut = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.8, 0.4), mFrame);
-      lintelOut.position.set(0, F + 3.4, 2.55);
-      lintelOut.castShadow = true;
-      air.add(lintelOut);
-      tag(lintelOut, 'guide', '气闸大门 · 基地导览');
-      var oPanelL = makeDoorPanel(1.44, 2.94);
-      oPanelL.position.set(-0.71, F + 0.03, 2.55);
-      air.add(oPanelL);
-      var oPanelR = makeDoorPanel(1.44, 2.94);
-      oPanelR.position.set(0.71, F + 0.03, 2.55);
-      air.add(oPanelR);
-      oPanelL.traverse(function (o) { if (o.isMesh) tag(o, 'guide', '气闸大门 · 基地导览'); });
-      oPanelR.traverse(function (o) { if (o.isMesh) tag(o, 'guide', '气闸大门 · 基地导览'); });
-      var lampMatOuter = new THREE.MeshBasicMaterial({ color: 0xff5545 });
-      [-1.65, 1.65].forEach(function (sx) {
-        var lamp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), lampMatOuter);
-        lamp.position.set(sx, F + 3.62, 2.55);
-        air.add(lamp);
-      });
-      registerDoor({
-        x: 0, z: 11.6 + 2.55, kind: 'outer', key: 'outer',
-        open: 0, ctl: null, target: 0,
-        panelL: oPanelL, panelR: oPanelR, baseLX: -0.71, baseRX: 0.71, travel: 1.45,
-        lampMat: lampMatOuter
-      });
-      // 外门密封圈框(两面,与穿壳法兰垫圈同款)
-      [-0.24, 0.24].forEach(function (zo) {
-        var gfO = gasketFrame(2.8, 2.9);
-        gfO.position.set(0, F + 0.04, 2.55 + zo);
-        air.add(gfO);
-      });
-      var ramp = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.18, 4.6), MARS.matLambert(T.plate));
-      ramp.position.set(0, 0.36, 4.9);
-      ramp.receiveShadow = true;
-      air.add(ramp);
-      var ramp2 = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 2.8), MARS.matLambert(T.plate));
-      ramp2.position.set(0, 0.05, 8.4);
-      ramp2.receiveShadow = true;
-      air.add(ramp2);
-      // 主气闸穿壳密封(与拱廊同标准):法兰套环抱住气闸筒体、压板夹住穹壳面
-      addSealFlange(0, 11.0, 0, 2.15, F + 1.35);
-    })();
+    /* ================= 枢纽南侧:旧主气闸已拆除 =================
+     * 【拆除 2026-12-03】南侧旧主气闸(气闸筒 + 内/外门 + 栈桥坡道 +
+     * 穿壳法兰 + MAYFLOWER 欢迎牌)物理结构全部移除:此前只删了巡逻
+     * 路线逻辑、筒体和门还留在原地,俯视能看到第二个气密门。现枢纽
+     * 玻璃穹壳在南侧恢复完整半球,无任何开口。主区唯一出入口 =
+     * 宇航服维护间(facilities.js,枢纽南南西):主区 → 直达门 →
+     * 维护间(穿服/脱服) → 气阀内阀 → 气阀舱 → 气阀外阀 → 舱外。
+     * 门注册表里不再有 key 'inner'/'outer' 的枢纽气闸门;EVA 互锁
+     * 顺序只剩维护间气阀的 suitIn/suitOut(creatures.js)。 */
 
     /* ================= 可行走区域(第一人称用)================= */
     MARS.TUBES = TUBES;   // 拱廊端点共享给小地图,消除双份定义
@@ -806,7 +673,7 @@
       }),
       corridors: TUBES.map(function (t) {
         return { ax: t.ax, az: t.az, bx: t.bx, bz: t.bz, hw: 1.1 };
-      }).concat([{ ax: 0, az: 8.8, bx: 0, bz: 17.0, hw: 1.85 }]),
+      }),   // 【拆除 2026-12-03】旧主气闸通道条带 (0,8.8)→(0,17.0) 已随气闸筒拆除一并移除;维护间通道由 facilities.js 另行登记
       /* 增压区边界形状(utils.js regionInside 专用,与 corridors 的
        * 「可行走地面」口径分开):非穹顶增压空间(宇航服维护间等)
        * 由 facilities.js 往这里登记条带/旋转盒,补齐内外分界 */
@@ -858,9 +725,9 @@
          * Cybertruck / 太阳能阵列 / 储能 / 天线 / 制氧站 / 反应堆×3 */
         { x: 15.5, z: 35.2, r: 0.62, h: 0.95 }, { x: 16.6, z: 36.2, r: 0.62, h: 0.95 },
         { x: 15.9, z: 35.8, r: 0.62, h: 0.95 },
-        { x: 4.2, z: 20.5, r: 0.18, h: 3.2 }, { x: 13, z: 26, r: 0.18, h: 3.2 },
+        { x: -14.6, z: 18.6, r: 0.18, h: 3.2 }, { x: 13, z: 26, r: 0.18, h: 3.2 },
         { x: 28, z: 4, r: 0.18, h: 3.2 },
-        { x: 6, z: 18, r: 0.15, h: 6.0 }, { x: 2.6, z: 19.5, r: 0.45, h: 1.4 },
+        { x: 6, z: 18, r: 0.15, h: 6.0 }, { x: -12.8, z: 20.8, r: 0.45, h: 1.4 },
         { x: -24, z: 25, r: 2.9, h: 1.8 },
         { x: 34, z: 17, r: 1.9, h: 7.0 },
         { x: 22, z: -39.5, r: 3.3, h: 2.9 },
@@ -904,7 +771,7 @@
         { x: -38, z: 56, r: 2.8, h: 5 }, { x: -41.4, z: 59.9, r: 2.6, h: 4 },
         { x: -34.4, z: 59.6, r: 2.6, h: 4 }
       ],
-      /* 气阀门(动态障碍,utils.hitObstacle 读取):12 扇拱廊门 + 气闸内外门 */
+      /* 气阀门(动态障碍,utils.hitObstacle 读取):拱廊门 + 维护间直达门/气阀内阀/外阀 */
       doors: doorList
     };
 
@@ -1003,7 +870,7 @@
             }
             if (MARS.dustStorm && MARS.dustStorm.factor > 0.35) {
               g.fillStyle = '#ff9a5e';
-              g.fillText('⚠ 沙尘暴 · 气闸锁闭建议', 18, 168);
+              g.fillText('⚠ 沙尘暴 · 气阀锁闭建议', 18, 168);
             } else {
               g.fillStyle = '#8ff0a4';
               g.fillText('生保舱 · 水厂 运行正常', 18, 168);

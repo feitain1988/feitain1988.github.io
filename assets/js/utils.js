@@ -319,9 +319,10 @@
    * 室外(用户实测:附身狗从走廊穿墙出去;气阀外门反而挡得住,
    * 因为门圈存在且外门对宠物永久封锁)。
    * 现在把增压区做成显式区域 regionInside:穹顶圆(ZONES.circles
-   * 还原到壳面 R-0.25)+ 走廊条带(MARS.TUBES,半宽 1.35)+ 主
-   * 气闸条带(止于外门)+ 维护间条带/盒(ZONES.regionStrips /
-   * regionBoxes,facilities.js 登记)。条带用「限长胶囊」:端点
+   * 还原到壳面 R-0.25)+ 走廊条带(MARS.TUBES,半宽 1.35)+
+   * 维护间条带/盒(ZONES.regionStrips / regionBoxes,facilities.js
+   * 登记;枢纽南侧旧主气闸已拆除,其条带一并移除——枢纽壳面南侧
+   * 再无出口,出入主区只能经维护间气阀)。条带用「限长胶囊」:端点
    * 外延 ≤0.35m,保证区域止于门面、翻转点落在门旁。
    * crossBlocked:一步之内区域归属翻转(内→外或外→内),就必须
    * 落在某扇「对该移动者可通行」的门 1.35m 内(门已开 ≥0.5,
@@ -350,7 +351,6 @@
     }
     var T = MARS.TUBES || [];
     for (i = 0; i < T.length; i++) if (stripInside(x, z, T[i], 1.35)) return true;
-    if (stripInside(x, z, { ax: 0, az: 8.8, bx: 0, bz: 14.15 }, 2.05)) return true;   // 主气闸筒(止于外门 z=14.15)
     var rs = Z.regionStrips || [];
     for (i = 0; i < rs.length; i++) if (stripInside(x, z, rs[i], rs[i].hw)) return true;
     var rb = Z.regionBoxes || [];

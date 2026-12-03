@@ -705,7 +705,7 @@
       var obj = creatures[def.obj];
       if (!obj) return false;
       if (creatures.possessEnter && !creatures.possessEnter(def.obj)) {
-        MARS.ui.showTip('🧑‍🚀 EVA 正在通过气闸互锁门,等他过完门再来进入他的视角', 3400);
+        MARS.ui.showTip('🧑‍🚀 EVA 正在通过维护间气阀互锁门,等他过完门再来进入他的视角', 3400);
         return false;
       }
       if (intro) endIntro(true);
@@ -1133,7 +1133,7 @@
               gate: 'din' + (gateDebug.dining ? 1 : 0) + '/a2' + (gateDebug.a2 ? 1 : 0) + '/dog' + (gateDebug.dog ? 1 : 0) + '/eva' + (gateDebug.eva ? 1 : 0),
               obstacles: (MARS.ZONES && MARS.ZONES.obstacles) ? MARS.ZONES.obstacles.length : 0,
               doors: (MARS.ZONES && MARS.ZONES.doors) ? MARS.ZONES.doors.length : 0,
-              lock: (typeof MARS.doorState === 'function') ? (Math.round(MARS.doorState('outer') * 100) + '/' + Math.round(MARS.doorState('inner') * 100)) : 'off',
+              lock: (typeof MARS.doorState === 'function') ? (Math.round(MARS.doorState('suitOut') * 100) + '/' + Math.round(MARS.doorState('suitIn') * 100)) : 'off',
               evaPos: (MARS.creatures && MARS.creatures.eva) ? (Math.round(MARS.creatures.eva.position.x * 10) / 10 + ',' + Math.round(MARS.creatures.eva.position.z * 10) / 10) : 'n/a',
               ariaPos: (MARS.creatures && MARS.creatures.aria) ? (Math.round(MARS.creatures.aria.position.x * 10) / 10 + ',' + Math.round(MARS.creatures.aria.position.z * 10) / 10) : 'n/a',
               dog: dg ? (dg.mode + ' k=' + dg.k.toFixed(2) + ' i=' + dg.i) : 'n/a',

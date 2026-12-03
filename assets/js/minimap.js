@@ -226,11 +226,11 @@
       g.translate(rv[0], rv[1]); g.rotate(0.78);
       g.fillStyle = '#c9ced6'; g.fillRect(-4.5, -2, 9, 4);
       g.restore();
-      // 门前石板路(虚线;原通往老着陆场的一段已随老着陆场拆除)
+      // 门前石板路(虚线;起点已随旧气闸拆除改到维护间气阀出口)
       g.strokeStyle = '#6e5a4acc'; g.lineWidth = 1.4;
       g.setLineDash([2, 2]);
       g.beginPath();
-      var p0 = P(0, 19), p1 = P(0, 23);
+      var p0 = P(-10.4, 18.0), p1 = P(0, 23);
       g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]);
       g.stroke();
       var q1 = P(-19, 27), q2 = P(-24, 25);
@@ -260,10 +260,8 @@
         var a = P(tb.ax, tb.az), b = P(tb.bx, tb.bz);
         g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
       });
-      // 南气闸
-      var g1 = P(0, 9), g2 = P(0, 17.2);
-      g.strokeStyle = '#8f9aa4'; g.lineWidth = 6;
-      g.beginPath(); g.moveTo(g1[0], g1[1]); g.lineTo(g2[0], g2[1]); g.stroke();
+      // 【拆除 2026-12-03】南侧旧主气闸已拆除,小地图不再绘制气闸
+      // 筒;枢纽对外唯一出口是上方维护间 + 气阀舱的绿色连通线。
       g.lineCap = 'butt';
 
       /* ---- 可切换图层:电网(⚡)/ 管网(💧)----

@@ -258,11 +258,14 @@
     })();
 
     /* ============================================================
-     * 6. 邮箱 (气闸栈桥旁) —— station: mailbox
+     * 6. 邮箱 (维护间气阀出口旁) —— station: mailbox
+     * 【迁移 2026-12-03】原在南侧旧气闸栈桥旁 (2.6,19.5);旧气闸
+     * 拆除后迁到主区唯一出口——维护间气阀舱外台阶西南侧,出舱/
+     * 回舱顺手取信。
      * ============================================================ */
     (function buildMailbox() {
       var g = new THREE.Group();
-      var px = 2.6, pz = 19.5;
+      var px = -12.8, pz = 20.8;
       g.position.set(px, MARS.terrainHeight(px, pz), pz);
       group.add(g);
       g.add(vox(mMetal, 0, 0, 0, 0.15, 1.15, 0.15));
@@ -284,11 +287,11 @@
     })();
 
     /* ============================================================
-     * 7. 路灯(气闸栈桥口 + 图书穹顶东侧;原通往老着陆场的一路
-     *    已随老着陆场拆除)
+     * 7. 路灯(维护间气阀出口 + 图书穹顶东侧;原气闸栈桥口一路
+     *    已随旧气闸拆除迁到气阀出口旁)
      * ============================================================ */
     (function buildLamps() {
-      [[4.2, 20.5], [28, 4]].forEach(function (p) {
+      [[-14.6, 18.6], [28, 4]].forEach(function (p) {
         var g = new THREE.Group();
         g.position.set(p[0], MARS.terrainHeight(p[0], p[1]), p[1]);
         group.add(g);
@@ -298,8 +301,8 @@
         g.add(vox(mMetalDark, 0, 3.7, 0, 0.44, 0.12, 0.44, { castShadow: false }));
       });
       // 路灯点光只给一盏(性能)
-      [[4.2, 20.5]].forEach(function (p) {
-        var light = new THREE.PointLight(0xffd9a0, 6, 11, 1.7);   // r159 物理光单位(坎德拉),夜间栈桥口照明
+      [[-14.6, 18.6]].forEach(function (p) {
+        var light = new THREE.PointLight(0xffd9a0, 6, 11, 1.7);   // r159 物理光单位(坎德拉),夜间气阀出口照明
         light.position.set(p[0], 3.1, p[1]);
         group.add(light);
       });

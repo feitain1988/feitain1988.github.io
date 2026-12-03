@@ -673,7 +673,7 @@
     /* ---------- 指挥官(成年男人):中央枢纽全息台旁挥臂迎客 ---------- */
     var a3 = astronaut('wave', 0xc98d63, 0x1a1210, 0x4a5666, 0x333a44, 'man');  // 深栗短发·深灰蓝制服(橙肩章)
     a3.position.set(2.3, F, 2.9);
-    a3.rotation.y = Math.PI + 0.34;   // 模型面朝局部 -z,转体后面向南侧气闸/访客
+    a3.rotation.y = Math.PI + 0.34;   // 模型面朝局部 -z,转体后面向南侧/访客
     group.add(a3);
     creatures.a3 = a3;
 
@@ -1579,7 +1579,7 @@
         { x: 22.8, z: 8.6, pause: 4.0 },    // 图书穹顶巡视
         { x: 18.35, z: 6.65, pause: 0 },    // 门:回程
         { x: 10.55, z: 4.05, pause: 0 },    // 门:枢纽侧
-        { x: 0.0, z: 3.5, pause: 3.5 },     // 南侧(气闸前)
+        { x: 0.0, z: 3.5, pause: 3.5 },     // 南侧(全息台南)
         { x: -8.67, z: 6.00, pause: 0 },   // 门:枢纽 → 居住
         { x: -12.51, z: 8.66, pause: 0 },    // 门:居住侧
         { x: -13.0, z: 13.3, pause: 0 },     // 绕开工作台
@@ -2216,28 +2216,8 @@
         EU.head.rotation.y = Math.sin(t * 0.45 + 0.5) * 0.5;
         EU.head.rotation.x = eEnv * 0.38;
       }
-      function evLockStages(kind, tx, tz) {
-        if (kind === 'enter') return [
-          { move: [0, 17.6] },
-          { door: 'outer', to: 1, waitOpen: 0.9 },
-          { move: [0, 11.6], pass: 'outer' },
-          { door: 'outer', to: 0, waitClosed: 0.05 },
-          { door: 'inner', to: 1, waitOpen: 0.9 },
-          { move: [tx, tz], pass: 'inner' },
-          { door: 'inner', to: null }
-        ];
-        return [
-          { move: [0, 6.8] },
-          { door: 'inner', to: 1, waitOpen: 0.9 },
-          { move: [0, 11.6], pass: 'inner' },
-          { door: 'inner', to: 0, waitClosed: 0.05 },
-          { door: 'outer', to: 1, waitOpen: 0.9 },
-          { move: [tx, tz], pass: 'outer' },
-          { door: 'outer', to: null }
-        ];
-      }
       /* 维护间气阀互锁顺序(维护间自带气阀,键 suitIn/suitOut):
-       * 与主气闸同构 —— 开一阀前先把另一阀强制关闭(hold 阶段),
+       * 双阀互锁 —— 开一阀前先把另一阀强制关闭(hold 阶段),
        * 顺序走完两阀都释放回感应(null)。坐标沿维护间径向轴:
        * 外阀前 -9.53,16.50 / 气阀舱中 -8.28,14.34 / 除尘区即
        * 终点 (tx,tz)。suitEnter 终点=除尘区;suitExit 起点=除尘
@@ -2300,9 +2280,7 @@
         EV.wait -= dtc; EV.moving = false;
         evAnimIdle();
       } else if (evwp.lock) {
-        EV.stages = (evwp.lock === 'suitEnter' || evwp.lock === 'suitExit')
-          ? evSuitLockStages(evwp.lock, evwp.x, evwp.z)
-          : evLockStages(evwp.lock, evwp.x, evwp.z);
+        EV.stages = evSuitLockStages(evwp.lock, evwp.x, evwp.z);   // 唯一互锁线:维护间气阀(旧主气闸顺序已随气闸拆除一并删除)
         EV.lockStage = 0;
       } else {
         if (evMoveTo(evwp.x, evwp.z, null)) {

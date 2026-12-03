@@ -114,7 +114,7 @@
 
   /* ================= 基地布局常量(与 dome.js 一致)=================
    * 五个穹顶:
-   *   hub  (0,0)    R11  —— 主枢纽:中央广场/全息台/气闸大门
+   *   hub  (0,0)    R11  —— 主枢纽:中央广场/全息台(对外出口经宇航服维护间气阀,南侧旧气闸已拆除)
    *   hab  (-19.5,13.5) R8.5 —— 居住穹顶:客厅/电视/二层工作台
    *   lib  (25,10)  R7   —— 图书穹顶:五排书架/阅读角
    *   cin  (0,-36)  R8.5 —— 影院穹顶:大银幕/三排座椅(南移让出餐厅廊)
@@ -197,7 +197,6 @@
     { id: 'greenhouse', name: '温室穹顶', x: 22,   z: -27,   look: [22, 2.4, -27],     radius: 10,  theta: 2.00,  kind: 'in' },
     { id: 'dining',  name: '餐厅穹顶',   x: -10.5, z: -19.5, look: [-10.5, 2.2, -19.5], radius: 10,  theta: 0.85,  kind: 'in' },
     { id: 'gym',     name: '低重力运动馆', x: -29.8, z: -8.5,  look: [-29.8, 2.2, -8.5],  radius: 11,  theta: 0.85,  kind: 'in' },
-    { id: 'gate',    name: '气闸大门',   x: 0,     z: 17,    look: [0, 2.2, 17],       radius: 9,   theta: 0.00,  kind: 'in' },
     { id: 'rover',   name: 'Cybertruck', x: -24,   z: 25,    look: [-24, 1.3, 25],     radius: 12,  theta: 2.40,  kind: 'out' },
     { id: 'ingenuity', name: '机智号展区', x: 30.2, z: 42.5,  look: [30.2, 1.2, 42.5], radius: 11,  theta: 2.60,  kind: 'out' },
     { id: 'solar',   name: '太阳能阵列', x: -30,   z: -51,   look: [-30, 2.0, -51],    radius: 13,  theta: 1.30,  kind: 'out' },
