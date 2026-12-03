@@ -262,21 +262,23 @@
       mn.add(box(mMetalDark, 0, 0, 0, 0.08, 1.05, 0.08, false));
       mn.add(box(mMetalDark, 0, 0, 0, 0.5, 0.05, 0.3, false));
       var cv = document.createElement('canvas');
-      cv.width = 256; cv.height = 192;
+      cv.width = 768; cv.height = 576;   // 【分辨率修复 2026-12-03】256×192+Nearest → ×3,近看菜单字清晰;drawMenu 入口 setTransform(×3)
       menuCtx = cv.getContext('2d');
       menuTex = new THREE.CanvasTexture(cv);
-      menuTex.magFilter = THREE.NearestFilter;
+      menuTex.magFilter = THREE.LinearFilter;
+      menuTex.anisotropy = 8;
       menuTex.colorSpace = THREE.SRGBColorSpace;
-      var board = box(mMetalDark, 0, 1.02, 0, 1.06, 0.82, 0.05, false);
+      var board = box(mMetalDark, 0, 1.02, 0, 1.06, 0.82, 0.025, false);   // 【纸薄化 2026-12-03】菜单牌背板 0.05 → 0.025
       mn.add(board);
       var scr = new THREE.Mesh(new THREE.PlaneGeometry(0.98, 0.74),
         new THREE.MeshBasicMaterial({ map: menuTex }));
-      scr.position.set(0, 1.44, 0.032);
+      scr.position.set(0, 1.44, 0.016);
       tag(scr);
       mn.add(scr);
     })();
     function drawMenu() {
       var g = menuCtx, W = 256, H = 192;
+      g.setTransform(3, 0, 0, 3, 0, 0);
       g.fillStyle = '#171008'; g.fillRect(0, 0, W, H);
       g.strokeStyle = '#8a6a3a'; g.lineWidth = 3; g.strokeRect(3, 3, W - 6, H - 6);
       g.fillStyle = '#ffd98a'; g.font = 'bold 21px Consolas,monospace';

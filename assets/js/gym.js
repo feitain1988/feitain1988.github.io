@@ -129,18 +129,19 @@
 
       // 计分牌:吊在球场上方,双面
       var sc = document.createElement('canvas');
-      sc.width = 512; sc.height = 224;
+      sc.width = 1024; sc.height = 448;   // 【分辨率修复 2026-12-03】512×224 贴 2.5m 计分牌 → ×2;drawScore 入口 setTransform(×2)
       scoreCtx = sc.getContext('2d');
       scoreTex = new THREE.CanvasTexture(sc);
+      scoreTex.anisotropy = 8;
       scoreTex.colorSpace = THREE.SRGBColorSpace;
       var sb = new THREE.Group();
       sb.position.set(3.0, 0, -0.6);
       group.add(sb);
       sb.add(box(mMetalDark, 0, 4.62, 0, 0.05, 0.75, 0.05, false));    // 吊杆
-      var sbBody = box(mMetalDark, 0, 3.62, 0, 2.5, 1.0, 0.10);
+      var sbBody = box(mMetalDark, 0, 3.62, 0, 2.5, 1.0, 0.035);   // 【纸薄化 2026-12-03】计分牌体 0.10 → 0.035
       tag(sbBody);
       sb.add(sbBody);
-      [0.06, -0.06].forEach(function (zo) {
+      [0.022, -0.022].forEach(function (zo) {
         var face = new THREE.Mesh(new THREE.PlaneGeometry(2.34, 0.86),
           new THREE.MeshBasicMaterial({ map: scoreTex }));
         face.position.set(0, 4.12, zo);
@@ -151,6 +152,7 @@
     })();
     function drawScore() {
       var g = scoreCtx, W = 512, H = 224;
+      g.setTransform(2, 0, 0, 2, 0, 0);
       g.fillStyle = '#0a141c'; g.fillRect(0, 0, W, H);
       g.strokeStyle = '#2e6a86'; g.lineWidth = 4; g.strokeRect(4, 4, W - 8, H - 8);
       g.fillStyle = '#8fd8f0'; g.font = 'bold 30px Consolas,monospace';
@@ -207,8 +209,9 @@
       group.add(rope);
       // 墙顶横幅
       var bc = document.createElement('canvas');
-      bc.width = 512; bc.height = 64;
+      bc.width = 1024; bc.height = 128;   // 【分辨率修复 2026-12-03】横幅 4.6m 宽,×2 清晰化
       var bg2 = bc.getContext('2d');
+      bg2.setTransform(2, 0, 0, 2, 0, 0);
       bg2.fillStyle = '#17303c'; bg2.fillRect(0, 0, 512, 64);
       bg2.fillStyle = '#ffd98a'; bg2.font = 'bold 30px Consolas,monospace';
       bg2.textAlign = 'center'; bg2.textBaseline = 'middle';

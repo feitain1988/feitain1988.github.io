@@ -722,6 +722,7 @@
     { obj: 'a3', st: '_cd', kind: 'human' },     // 指挥长
     { obj: 'aria', st: '_ar', kind: 'robot' },   // ARIA 人形机器人
     { obj: 'a2', st: '_w2', kind: 'human' },     // 图书管理员
+    { obj: 'a1', st: '_g1', kind: 'human' },     // 基地女孩(被附身驾驶起身走动时)
     { obj: 'eva', st: '_ev', kind: 'human' },    // EVA 宇航员(靴步,相位步长更长)
     { obj: 'dog', st: '_dg', kind: 'dog' }       // 火星狗
   ];
@@ -913,6 +914,14 @@
       var d = Math.sqrt(dx * dx + dy * dy + dz * dz);
       var k = MARS.clamp(1 - d / 45, 0, 1);
       target = 0.55 * k * k;
+      /* 【漏音修复 2026-12-03】此前无人机声只有距离衰减、没有室内
+       * 隔音:航线有两段贴着居住穹顶上空过(最近点距穹心约 5~10m),
+       * 人在生活区里会以接近室外的音量反复听到巡逻嗡鸣,却看不
+       * 见声源——用户报的「生活区不停重复的声音」就是它。风声有
+       * zone 门控、餐厅/温室声只在各自穹顶响,唯独无人机漏了:
+       * 相机在任一穹顶/走廊内(zoneKey !== 'out')时按穹壳隔音
+       * 压到 12%,只剩隐约可闻的闷响;室外不变 */
+      if (zoneKey !== undefined && zoneKey !== 'out') target *= 0.12;
     }
     ramp(droneGain.gain, target * atmoLevel, 0.3);
   }

@@ -415,10 +415,32 @@
        脚底 F+0.32 悬空(1.19m 小孩坐 0.6m 高沙发本就够不到地)→ 动画做晃腿
        【修复】居住穹顶再规划 (-25,10)→(-19.5,13.5) 时此处绝对坐标漏改,
        女孩被留在了旧址室外空地(无防护服);现按同一相对座位平移 (+5.5,+3.5) */
-    a1.position.set(-23.06, F + 0.645, 14.25);
-    a1.rotation.y = Math.PI / 2;
-    group.add(a1);
-    creatures.a1 = a1;
+    /* 【可驾驶化 2026-12-03】坐姿模型骨骼是坐姿专用(髋部无枢轴),
+       没法直接站起来走。此前她是 move=false 定点岗位,附身后 WASD
+       不动,用户报障。现加一具同参数的站立模型('sport' 空手站姿)
+       做孪生:creatures.a1 改为包装组,坐姿/站立两具模型都是它的
+       子级,包装组持有位置/朝向(附身相机、碰撞登记、状态机都只
+       认包装组)。被驾驶时:包装组滑到沙发前南侧站位并切换为站立
+       模型(屈膝起身 0.45s),驾驶/待命/归队都走站立模型;退出附身
+       后她自己走回站位、坐回沙发切回坐姿模型。站位 (-23.55,16.05)
+       验算:距沙发障碍圆 (-22.9,13.5,r1.9) 2.68 > 1.9+0.30 ✓、
+       距电视墙障碍 (-24.0,13.5,r1.2) 2.64 > 1.2+0.30 ✓、在地毯
+       范围内、距狗趴位 (-21.6,15.7) 1.96 > 0.24+0.30 ✓ */
+    var a1s = astronaut('sport', 0xe8b48c, 0x241a12, 0xf2b134, 0x3f5a8a, 'girl');
+    a1s.visible = false;
+    var a1w = new THREE.Group();
+    a1w.position.set(-23.06, F + 0.645, 14.25);
+    a1w.rotation.y = Math.PI / 2;
+    a1.position.set(0, 0, 0);
+    a1.rotation.y = 0;
+    a1w.add(a1);
+    a1w.add(a1s);
+    a1w.userData.head = a1.userData.head;   // 附身相机锚点:随坐/站切换指向当前模型的头(update 里维护)
+    group.add(a1w);
+    creatures.a1 = a1w;
+    var A1U = a1.userData, A1SU = a1s.userData;   // 坐姿/站立两套骨骼句柄
+    var A1_SEAT = { x: -23.06, y: F + 0.645, z: 14.25, yaw: Math.PI / 2 };
+    var A1_STAND = { x: -23.55, z: 16.05 };
 
     /* ---------- 女队员:图书穹顶书架前看书 ---------- */
     var a2 = astronaut('stand', 0xd9a06a, 0x4a3220, 0xf0eadb, 0x6b4a33, 'woman');  // 棕色马尾·米白衬衫·棕长裤
@@ -1130,7 +1152,7 @@
         if (o.isMesh) { o.userData.station = station; o.userData.label = label; }
       });
     }
-    tagAll(a1, 'astro1', '👧 基地女孩 · 动画片铁粉');
+    tagAll(a1w, 'astro1', '👧 基地女孩 · 动画片铁粉');
     tagAll(a2, 'astro2', '👩 女队员 · 图书管理员');
     tagAll(a3, 'astro3', '👨‍🚀 指令长 · 基地迎宾官');
     tagAll(aria, 'humanoid', '🤖 ARIA · 人形助手');
@@ -1140,6 +1162,22 @@
     tagAll(server, 'server', '🍽️ 送餐机器人 · 小跑');
     ball.userData.station = 'gym';
     ball.userData.label = '🏀 低重力篮球 · 运动馆';
+
+    /* 实体间碰撞登记(utils.js hitObstacle 查 MARS.entityBodies):
+       * 所有会走动的实体把自己的 position 引用 + 身体半径登记进来,
+       * 移动求解时彼此都是障碍,不再穿身而过(狗穿过 ARIA 即此因)。
+       * 半径与 BODY_R 同量级;女孩坐着时也在表里(别人绕开沙发上的她) */
+    MARS.entityBodies = [
+      { p: a1w.position, r: 0.24 },     // 基地女孩(小孩体型)
+      { p: a2.position, r: 0.30 },      // 女队员
+      { p: a3.position, r: 0.30 },      // 指令长
+      { p: aria.position, r: 0.30 },    // ARIA
+      { p: eva.position, r: 0.32 },     // EVA(带 PLSS 背包)
+      { p: dog.position, r: 0.30 },     // 火星狗
+      { p: robot.position, r: 0.34 },   // BOOPER(履带底盘+托盘)
+      { p: chef.position, r: 0.30 },    // 阿铁(裙边底盘 Ø0.57)
+      { p: server.position, r: 0.30 }   // 小跑
+    ];
 
     /* 实体第一视角附身的进/出状态修复(main.js 视角系统调用):
        * 进入:EVA 正在过气闸互锁顺序时拒绝接管(门序会被打断);
@@ -1177,6 +1215,7 @@
       }
       if (key === 'a3' && creatures._cd) creatures._cd.moving = false;
       if (key === 'aria' && creatures._ar) creatures._ar.moving = false;
+      if (key === 'chef' && creatures._cf) creatures._cf.returning = true;   // 阿铁:退出附身后自己开回灶台
     };
 
     /* #7 点狗互动:被点后兴奋摇尾 3.5s(尾速/幅度拉满 + 抬头) */
@@ -1190,26 +1229,28 @@
     creatures.update = function (dt, t) {
       var dtc = Math.min(dt, 0.05);   // 切后台回来 dt 可能很大,钳住避免动画跳变
       /* ---- 实体第一视角「附身」接管(main.js 视角系统设置)----
-       * MARS.possessKey = 被附身者 key(a3/aria/eva/dog/robot/server/a2),
-       * MARS.possessDrive = 玩家输入方向(世界系,模长 ≤1)。
-       * 只有"有输入"的帧才由 possessStep 接管驾驶(移动走共用碰撞
-       * moveActor,不穿墙/家具/关着的门,面朝行进方向,步相由实际
-       * 位移推进);输入一松开,本帧立即把移动控制权交回该实体原
-       * 状态机——相机仍由 main.js 附身跟随,实体从当前位置走回
-       * 自己的巡逻路线(路点型状态机直奔最近路点续行,女队员走
-       * returning 归队分支),不再原地待机等 Esc。退出附身同理:
-       * possessExit 只置归队标志,绝不用参数公式重算位置。 */
+       * MARS.possessKey = 被附身者 key(全员:a1/a2/a3/aria/eva/dog/
+       * robot/chef/server),MARS.possessDrive = 玩家输入方向(世界
+       * 系,模长 ≤1)。
+       * 【2026-12-03 附身礼仪改版】附身期间运动权限完全归操控者:
+       * 被附身者不再按自己的巡逻/值守状态机走动——有输入时由
+       * possessStep/轮式分支按玩家方向驾驶(共用碰撞 moveActor:
+       * 不穿墙/家具/关着的门/其他实体),没输入时原地静止待命
+       * (各分支的 POSK 待命段:姿态收回站立、计时冻结)。松开
+       * 按键不恢复巡逻;只有退出附身(Esc/按钮,POSK 清空)才交
+       * 还:exitKey 在 POSK 变化的那一帧指出刚被交还的实体,各
+       * 状态机据此清暂停、把路点对准最近一站,从当前位置一步
+       * 步走回自己的路线(possessExit 同步置归队标志,绝不用参
+       * 数公式重算位置,不瞬移)。 */
       var POSK = MARS.possessKey || null;
       var PDRV = MARS.possessDrive || { x: 0, z: 0 };
       var DRIVE_ON = Math.hypot(PDRV.x || 0, PDRV.z || 0) >= 0.08;
       function driving(key) { return POSK === key && DRIVE_ON; }
-      /* 驾驶结束边沿:上一帧还在开、这一帧已松开(或 Esc 退出后
-       * POSK 被清空)→ endedKey 指出刚交还控制权的实体,各状态机
-       * 分支据此清掉"到达暂停"计时并把路点对准最近一站,免得在
-       * 被开到的地方继续罚站或朝墙直奔。只触发一帧。 */
-      var endedKey = null;
-      if (DRIVE_ON && POSK) creatures._driveKey = POSK;
-      else if (creatures._driveKey) { endedKey = creatures._driveKey; creatures._driveKey = null; }
+      /* 退出附身边沿:上一帧的被附身者与这一帧不同(退出或切换)
+       * → exitKey 指出刚交还控制权的实体,只触发一帧 */
+      var exitKey = null;
+      if (creatures._posPrev && creatures._posPrev !== POSK) exitKey = creatures._posPrev;
+      creatures._posPrev = POSK;
       function possessStep(st, group, bodyR, kind, flip, speed, stepLen) {
         var mx = PDRV.x || 0, mz = PDRV.z || 0;
         if (Math.hypot(mx, mz) < 0.08) { st.moving = false; return false; }
@@ -1234,7 +1275,8 @@
        * 建模待机姿态(阿铁在灶台前、小跑在餐桌旁)。 */
       var GATE = MARS.actorGate || function () { return true; };
       if (!creatures._dineC) creatures._dineC = new THREE.Vector3(-10.5, F + 2, -19.5);
-      var gateA1 = POSK === 'a1' || GATE('a1', creatures.a1.position, 1.2, 80);
+      var gateA1 = POSK === 'a1' || (creatures._g1 && creatures._g1.mode !== 'sit') ||
+        GATE('a1', creatures.a1.position, 1.2, 80);   // 女孩起身/归队途中不冻结:必须走完坐回沙发
       var gateA2 = POSK === 'a2' || GATE('a2', creatures.a2.position, 1.2, 80);
       var gateShift = POSK === 'a3' || POSK === 'aria' ||
         GATE('a3', creatures.a3.position, 1.2, 80) || GATE('aria', creatures.aria.position, 1.2, 80);
@@ -1243,21 +1285,113 @@
         GATE('eva', creatures.eva.position, 1.2, 80);
       var gateBot = POSK === 'robot' || GATE('robot', creatures.robot.position, 1.2, 80);
       var gateDine = POSK === 'chef' || POSK === 'server' ||
-        GATE('dining', creatures._dineC, 9, 20);
+        (creatures._cf && creatures._cf.returning) ||
+        GATE('dining', creatures._dineC, 9, 20);   // 阿铁归队途中不冻结:必须开回灶台
 
       if (gateA1) {
-      /* ---- 1号 女孩:晃腿(1.19m 小孩坐 0.6m 高沙发脚够不到地)+ 头随电视 + 每 6s 举遥控器换台 ---- */
-      var U1 = creatures.a1.userData;
-      U1.head.rotation.y = Math.sin(t * 0.7) * 0.12;
-      U1.head.rotation.x = Math.sin(t * 0.4) * 0.04;
-      var kick = Math.sin(t * 2.6);
-      U1.legs[0].rotation.x = kick * 0.32;
-      U1.legs[1].rotation.x = Math.sin(t * 2.6 + 0.55) * 0.32;
-      var cycle = t % 6;
-      var lift = cycle > 4.6 ? Math.sin((cycle - 4.6) / 1.4 * Math.PI) : 0;
-      U1.rightArm.rotation.x = lift * 0.8;              // 朝电视方向举遥控(前方 -z)
-      U1.rightArm.rotation.z = lift * 0.25;
-      U1.leftArm.rotation.x = 0.55 + kick * 0.06;        // 搭在膝上的左手随腿微动
+      /* ---- 1号 女孩:沙发看电视 ⇄ 被附身驾驶 ----
+       * 状态机 sit(坐沙发) → tostand(起身) → drive(驾驶) ⇄ stand
+       * (附身待命:原地静止) → return(退出附身后自己走回站位) →
+       * tosit(坐回) → sit。附身期间绝不自己走动(新附身礼仪);
+       * 坐姿动画只在 sit 跑,站立步态只在 drive/return 跑 */
+      var G1 = creatures._g1;
+      if (!G1) G1 = creatures._g1 = { mode: 'sit', yaw: A1_SEAT.yaw, phase: 0, amp: 0, moving: false, tt: 0 };
+      function g1WalkPose() {
+        G1.amp += ((G1.moving ? 1 : 0) - G1.amp) * Math.min(1, dtc * 7);
+        var amp = G1.amp;
+        a1w.position.y = F + Math.abs(Math.sin(G1.phase)) * 0.016 * amp;
+        A1SU.legs[0].rotation.x = Math.sin(G1.phase) * 0.40 * amp;
+        A1SU.legs[1].rotation.x = Math.sin(G1.phase + Math.PI) * 0.40 * amp;
+        if (A1SU.knees) {
+          A1SU.knees[0].rotation.x = -Math.pow(Math.max(0, Math.cos(G1.phase)), 1.4) * 0.55 * amp;
+          A1SU.knees[1].rotation.x = -Math.pow(Math.max(0, Math.cos(G1.phase + Math.PI)), 1.4) * 0.55 * amp;
+        }
+        A1SU.leftArm.rotation.x = 0.08 + Math.sin(G1.phase + Math.PI) * 0.22 * amp;
+        A1SU.rightArm.rotation.x = 0.08 + Math.sin(G1.phase) * 0.22 * amp;
+        A1SU.head.rotation.x *= 0.9; A1SU.head.rotation.y *= 0.9;
+      }
+      function g1Crouch(bend) {   // 起身/坐下过渡:屈髋屈膝(站立模型)
+        A1SU.legs[0].rotation.x = 1.05 * bend; A1SU.legs[1].rotation.x = 1.05 * bend;
+        if (A1SU.knees) { A1SU.knees[0].rotation.x = -1.45 * bend; A1SU.knees[1].rotation.x = -1.45 * bend; }
+        A1SU.leftArm.rotation.x = 0.08 + 0.30 * bend; A1SU.rightArm.rotation.x = 0.08 + 0.30 * bend;
+      }
+      if (exitKey === 'a1' && (G1.mode === 'drive' || G1.mode === 'stand')) G1.mode = 'return';
+      if (driving('a1')) {
+        if (G1.mode === 'sit') {           // 起身:切站立模型,滑到站位
+          a1.visible = false; a1s.visible = true;
+          a1w.userData.head = A1SU.head;
+          G1.mode = 'tostand'; G1.tt = 0;
+        } else if (G1.mode === 'tosit') {  // 坐下途中反悔:倒放回站立
+          G1.mode = 'tostand'; G1.tt = 1 - G1.tt;
+        } else if (G1.mode === 'stand' || G1.mode === 'return') {
+          G1.mode = 'drive';
+        }
+      }
+      if (G1.mode === 'sit') {
+        /* 晃腿(1.19m 小孩坐 0.6m 高沙发脚够不到地)+ 头随电视 + 每 6s 举遥控器换台 */
+        var U1 = A1U;
+        U1.head.rotation.y = Math.sin(t * 0.7) * 0.12;
+        U1.head.rotation.x = Math.sin(t * 0.4) * 0.04;
+        var kick = Math.sin(t * 2.6);
+        U1.legs[0].rotation.x = kick * 0.32;
+        U1.legs[1].rotation.x = Math.sin(t * 2.6 + 0.55) * 0.32;
+        var cycle = t % 6;
+        var lift = cycle > 4.6 ? Math.sin((cycle - 4.6) / 1.4 * Math.PI) : 0;
+        U1.rightArm.rotation.x = lift * 0.8;              // 朝电视方向举遥控(前方 -z)
+        U1.rightArm.rotation.z = lift * 0.25;
+        U1.leftArm.rotation.x = 0.55 + kick * 0.06;        // 搭在膝上的左手随腿微动
+        G1.moving = false;
+      } else if (G1.mode === 'tostand') {
+        G1.tt += dtc / 0.45;
+        var k1 = Math.min(1, G1.tt);
+        a1w.position.set(
+          A1_SEAT.x + (A1_STAND.x - A1_SEAT.x) * k1,
+          A1_SEAT.y + (F - A1_SEAT.y) * k1,
+          A1_SEAT.z + (A1_STAND.z - A1_SEAT.z) * k1);
+        g1Crouch(1 - k1);
+        G1.moving = false;
+        if (k1 >= 1) {
+          A1SU.legs[0].rotation.x = 0; A1SU.legs[1].rotation.x = 0;
+          if (A1SU.knees) { A1SU.knees[0].rotation.x = 0; A1SU.knees[1].rotation.x = 0; }
+          G1.mode = driving('a1') ? 'drive' : (POSK === 'a1' ? 'stand' : 'return');
+        }
+      } else if (G1.mode === 'drive') {
+        if (POSK === 'a1' && !DRIVE_ON) G1.mode = 'stand';   // 松开按键:原地待命,不自走
+        else {
+          possessStep(G1, a1w, MARS.BODY_R.person, 'person', true, 1.35, 0.50);
+          g1WalkPose();
+        }
+        if (G1.mode === 'stand') { G1.moving = false; g1WalkPose(); }
+      } else if (G1.mode === 'stand') {
+        G1.moving = false;
+        g1WalkPose();   // amp 衰减,步态收回站立
+      } else if (G1.mode === 'return') {
+        if (POSK === 'a1') { G1.mode = 'stand'; G1.moving = false; g1WalkPose(); }   // 归队途中被重新附身:立即停下听令
+        else if (shiftWalk(G1, a1w, A1_STAND.x, A1_STAND.z, 0.95, MARS.BODY_R.person, 'person', true)) {
+          G1.mode = 'tosit'; G1.tt = 0; G1.moving = false;
+        }
+        if (G1.mode === 'return') g1WalkPose();
+      } else if (G1.mode === 'tosit') {
+        G1.tt += dtc / 0.45;
+        var k2 = Math.min(1, G1.tt);
+        a1w.position.set(
+          A1_STAND.x + (A1_SEAT.x - A1_STAND.x) * k2,
+          F + (A1_SEAT.y - F) * k2,
+          A1_STAND.z + (A1_SEAT.z - A1_STAND.z) * k2);
+        var dy2 = Math.atan2(Math.sin(A1_SEAT.yaw - G1.yaw), Math.cos(A1_SEAT.yaw - G1.yaw));
+        G1.yaw += dy2 * Math.min(1, dtc * 6);
+        a1w.rotation.y = G1.yaw;
+        g1Crouch(k2);
+        G1.moving = false;
+        if (k2 >= 1) {
+          a1s.visible = false; a1.visible = true;
+          a1w.userData.head = A1U.head;
+          a1w.position.set(A1_SEAT.x, A1_SEAT.y, A1_SEAT.z);
+          a1w.rotation.y = A1_SEAT.yaw;
+          G1.yaw = A1_SEAT.yaw;
+          G1.mode = 'sit';
+        }
+      }
 
       }
 
@@ -1266,29 +1400,40 @@
       var U2 = creatures.a2.userData, W2 = creatures._w2;
       if (!W2) W2 = creatures._w2 = { off: 0, dir: 1, wait: 2.5, phase: 0, amp: 0, moving: false, returning: false, retQueue: null, retOff: 0 };
       if (W2.yaw === undefined) W2.yaw = creatures.a2.rotation.y;
-      /* 驾驶一结束(松开按键 / 退出附身)立即归队:只置 returning,
-         绝不在这里动 off 或 position——归队靠走,不靠重算 */
-      if (endedKey === 'a2' && !W2.returning) { W2.returning = true; W2.retQueue = null; W2.wait = 0; }
+      /* 退出附身才归队:只置 returning,绝不在这里动 off 或
+         position——归队靠走,不靠重算(附身期间松开按键不归队) */
+      if (exitKey === 'a2' && !W2.returning) { W2.returning = true; W2.retQueue = null; W2.wait = 0; }
       /* 安全网:人只要不在弧上(偏离当前弧点 >0.4m),弧线公式就无权
          写她的位置,一律先走 returning 归队分支把人走回去 */
-      if (!driving('a2') && !W2.returning) {
+      if (POSK !== 'a2' && !W2.returning) {
         var _arcA0 = libA + W2.off;
         var _arcDx = creatures.a2.position.x - (25 + Math.cos(_arcA0) * 5.0);
         var _arcDz = creatures.a2.position.z - (10 + Math.sin(_arcA0) * 5.0);
         if (_arcDx * _arcDx + _arcDz * _arcDz > 0.16) { W2.returning = true; W2.retQueue = null; W2.wait = 0; }
       }
-      if (driving('a2')) {
-        /* 附身驾驶:离开书架弧自由走动(碰撞/感应门照常),姿态在本块内
-           自洽;驾驶中取消归队,松开输入的下一帧才重新归队 */
+      if (POSK === 'a2') {
+        /* 附身中:驾驶或原地待命,巡逻/归队一律冻结 */
         W2.returning = false; W2.retQueue = null;
-        var p2m = possessStep(W2, creatures.a2, MARS.BODY_R.person, 'person', true, 1.7, 0.60);
-        W2.amp += ((p2m ? 1 : 0) - W2.amp) * Math.min(1, dtc * 7);
-        creatures.a2.position.y = F + Math.abs(Math.sin(W2.phase)) * 0.018 * W2.amp;
-        U2.legs[0].rotation.x = Math.sin(W2.phase) * 0.38 * W2.amp;
-        U2.legs[1].rotation.x = Math.sin(W2.phase + Math.PI) * 0.38 * W2.amp;
-        U2.head.rotation.x *= 0.9; U2.head.rotation.y *= 0.9;
-        U2.rightArm.rotation.x = 0.35 + Math.sin(W2.phase) * 0.20 * W2.amp;
-        U2.leftArm.rotation.x = 0.35 + Math.sin(W2.phase + Math.PI) * 0.20 * W2.amp;   // 修复顺拐:臂与同侧腿反相
+        if (driving('a2')) {
+          var p2m = possessStep(W2, creatures.a2, MARS.BODY_R.person, 'person', true, 1.7, 0.60);
+          W2.amp += ((p2m ? 1 : 0) - W2.amp) * Math.min(1, dtc * 7);
+          creatures.a2.position.y = F + Math.abs(Math.sin(W2.phase)) * 0.018 * W2.amp;
+          U2.legs[0].rotation.x = Math.sin(W2.phase) * 0.38 * W2.amp;
+          U2.legs[1].rotation.x = Math.sin(W2.phase + Math.PI) * 0.38 * W2.amp;
+          U2.head.rotation.x *= 0.9; U2.head.rotation.y *= 0.9;
+          U2.rightArm.rotation.x = 0.35 + Math.sin(W2.phase) * 0.20 * W2.amp;
+          U2.leftArm.rotation.x = 0.35 + Math.sin(W2.phase + Math.PI) * 0.20 * W2.amp;   // 修复顺拐:臂与同侧腿反相
+        } else {
+          /* 附身待命:原地静止,端着书站着,步态幅收回 */
+          W2.moving = false;
+          W2.amp += (0 - W2.amp) * Math.min(1, dtc * 7);
+          creatures.a2.position.y = F + Math.abs(Math.sin(W2.phase)) * 0.018 * W2.amp;
+          U2.legs[0].rotation.x = Math.sin(W2.phase) * 0.38 * W2.amp;
+          U2.legs[1].rotation.x = Math.sin(W2.phase + Math.PI) * 0.38 * W2.amp;
+          U2.head.rotation.x *= 0.9; U2.head.rotation.y *= 0.9;
+          U2.rightArm.rotation.x = 0.85; U2.leftArm.rotation.x = 0.85;
+          if (U2.book) U2.book.rotation.z = Math.sin(t * 1.6) * 0.04;
+        }
       } else if (W2.returning) {
         /* 归队步行:从当前位置寻路回书架弧——按所在区域先排穿门
            队列(与巡逻路线共用同一组门点),最后一段走向弧上离她
@@ -1332,7 +1477,7 @@
           W2.off = W2.dir * 0.11; W2.dir *= -1; W2.wait = 4.5 + Math.random() * 3;
         }
       }
-      if (!driving('a2') && !W2.returning) {
+      if (POSK !== 'a2' && !W2.returning) {
       W2.amp += ((W2.moving ? 1 : 0) - W2.amp) * Math.min(1, dtc * 7);   // 走路幅度平滑启停
       if (W2.moving) W2.phase += dtc * 6.5;
       var libAng = libA + W2.off;
@@ -1367,7 +1512,7 @@
       var U3 = creatures.a3.userData;
       var ah = creatures.ariaHead;
       var CD = creatures._cd;
-      if (!CD) CD = creatures._cd = { mode: 'duty', i: 0, wait: 0, yaw: Math.PI + 0.34, phase: 0, moving: false, queue: [] };
+      if (!CD) CD = creatures._cd = { mode: 'duty', i: 0, wait: 0, yaw: Math.PI + 0.34, phase: 0, moving: false, queue: [], waveT: 0, waveDur: 3.2, armCam: false, armEnt: false };
       var AR = creatures._ar;
       if (!AR) AR = creatures._ar = { i: 0, wait: 2.0, yaw: 0.57, phase: 0, moving: false, mode: 'patrol', queue: [] };
       var CMD_WAY = [
@@ -1460,18 +1605,22 @@
       }
 
       /* ---------- 指令长动画 ---------- */
-      function cmdDutyAnim() {   // 在岗:挥手迎客(原动画)
+      function cmdDutyAnim() {   // 在岗:平时正常站姿值守;迎宾触发时才挥一次手(触发逻辑在状态机前)
         var a3h = U3.head;
         a3h.rotation.y = Math.sin(t * 0.5 + 0.7) * 0.10;
-        var wv = t % 10;
-        var wEnv = wv < 6.5 ? Math.min(1, wv / 1.0) * Math.min(1, (6.5 - wv) / 1.0) : 0;
+        /* 挥手包络:waveT>0 的 3.2s 内起手(0.18)→挥动→落手(0.22),其余时间 wEnv=0 站姿 */
+        var wEnv = 0, wProg = 0;
+        if (CD.waveT > 0) {
+          wProg = 1 - CD.waveT / CD.waveDur;
+          wEnv = Math.max(0, Math.min(1, wProg / 0.18) * Math.min(1, (1 - wProg) / 0.22));
+        }
         U3.rightArm.rotation.z = (1 - wEnv) * -0.12 + wEnv * (2.42 + Math.sin(t * 7.2) * 0.25);
         U3.rightArm.rotation.x = (1 - wEnv) * 0.05 + wEnv * 0.15;
         U3.leftArm.rotation.z = 0.10;
         U3.leftArm.rotation.x = (1 - wEnv) * (0.35 + Math.sin(t * 1.1) * 0.04) + wEnv * 0.05;
         creatures.a3.position.y = F + Math.sin(t * 1.5) * 0.008;
         creatures.a3.rotation.z = Math.sin(t * 0.9) * 0.025;
-        var nod = (wv > 7.2 && wv < 8.4) ? Math.sin((wv - 7.2) / 1.2 * Math.PI * 2) : 0;
+        var nod = wEnv * Math.sin(Math.min(1, wProg) * Math.PI) ;   // 挥手中段点一次头
         a3h.rotation.x = Math.sin(t * 0.8) * 0.03 + nod * 0.08;
         U3.legs[0].rotation.x *= 0.85; U3.legs[1].rotation.x *= 0.85;
         if (U3.knees) { U3.knees[0].rotation.x *= 0.85; U3.knees[1].rotation.x *= 0.85; }
@@ -1601,9 +1750,33 @@
         }
       }
 
+      /* ---------- 迎宾挥手触发(2026-12-03 改) ----------
+       * 挥手不再按 t%10 周期无限重复。触发源(边沿+迟滞,离开后才重新布防):
+       * ① 镜头从远处(>18m)拉近到全息台 12m 内 —— 开场运镜推近、
+       *    环绕拉近、FPV 走近都算;② 任一居民/机器人从外面走进岗位
+       *    5.5m 内。只在指令长值班(mode==='duty')时触发,挥 3.2s 后
+       *    落手回站姿;附身期间不触发(操控者就是他本人) */
+      if (CD.waveT > 0) CD.waveT = Math.max(0, CD.waveT - dtc);
+      if (POSK !== 'a3' && CD.mode === 'duty' && CD.waveT <= 0) {
+        var camP = MARS.camera && MARS.camera.position;
+        if (camP) {
+          var camD = Math.hypot(camP.x - POST.x, camP.z - POST.z);
+          if (camD > 18) CD.armCam = true;
+          else if (camD < 12 && CD.armCam) { CD.waveT = CD.waveDur; CD.armCam = false; }
+        }
+        var entNear = false;
+        var greeters = [creatures.aria, creatures.a2, creatures.dog, creatures.eva, creatures.robot, creatures.server];
+        for (var gi = 0; gi < greeters.length; gi++) {
+          var gp = greeters[gi] && greeters[gi].position;
+          if (gp && Math.hypot(gp.x - POST.x, gp.z - POST.z) < 5.5) { entNear = true; break; }
+        }
+        if (!entNear) CD.armEnt = true;
+        else if (CD.armEnt) { CD.waveT = CD.waveDur; CD.armEnt = false; }
+      }
+
       /* ---------- 指令长状态机 ---------- */
-      if (endedKey === 'a3') {
-        /* 驾驶结束交还:清掉串门暂停;串门路点对准最近一站再续行;
+      if (exitKey === 'a3') {
+        /* 退出附身交还:清掉串门暂停;串门路点对准最近一站再续行;
            值班回岗走穿门队列,不朝岗位直穿穹顶壁 */
         CD.wait = 0;
         if (CD.mode === 'stroll') {
@@ -1616,11 +1789,13 @@
         }
         if (CD.mode === 'duty') CD.queue = doorQueue(creatures.a3.position.x, POST);
       }
-      if (driving('a3')) {
-        /* 附身驾驶(仅有输入时):玩家方向驱动 + 行走动画;换班计时
-           照常走。松开输入即落回下方状态机,从当前位置续行 */
-        if (possessStep(CD, creatures.a3, MARS.BODY_R.person, 'person', true, 1.7, 0.60)) cmdWalkAnim();
-        else cmdIdleAnim();
+      if (POSK === 'a3') {
+        /* 附身中:驾驶或原地待命;值班/串门/换班走动一律冻结
+           (换班计时照常走,轮到换班时对方来接,本人在原地等) */
+        if (driving('a3')) {
+          if (possessStep(CD, creatures.a3, MARS.BODY_R.person, 'person', true, 1.7, 0.60)) cmdWalkAnim();
+          else cmdIdleAnim();
+        } else { CD.moving = false; cmdIdleAnim(); }
       } else if (CD.mode === 'duty') {
         var cpd = Math.hypot(POST.x - creatures.a3.position.x, POST.z - creatures.a3.position.z);
         if (cpd > 0.22) {
@@ -1662,8 +1837,8 @@
       }
 
       /* ---------- ARIA 状态机:巡逻(原有) / 回岗 / 让位 / 值班 ---------- */
-      if (endedKey === 'aria') {
-        /* 驾驶结束交还:清掉巡逻讲解暂停;巡逻路点对准最近一站再
+      if (exitKey === 'aria') {
+        /* 退出附身交还:清掉巡逻讲解暂停;巡逻路点对准最近一站再
            续行;值班回岗走穿门队列,不朝岗位直穿穹顶壁 */
         AR.wait = 0;
         if (AR.mode === 'patrol') {
@@ -1676,12 +1851,12 @@
         }
         if (AR.mode === 'duty') AR.queue = doorQueue(creatures.aria.position.x, POST);
       }
-      if (driving('aria')) {
-        /* 附身驾驶(仅有输入时):同指令长。松开输入即落回下方
-           状态机,从当前位置续行 */
-        if (possessStep(AR, creatures.aria, MARS.BODY_R.robot, 'robot', false, 1.5, 0.52)) {
+      if (POSK === 'aria') {
+        /* 附身中:驾驶或原地待命;巡逻/回岗/值班走动一律冻结 */
+        if (driving('aria') && possessStep(AR, creatures.aria, MARS.BODY_R.robot, 'robot', false, 1.5, 0.52)) {
           ariaWalkAnim();
         } else {
+          AR.moving = false;
           ah.rotation.y *= 0.92; ah.rotation.x *= 0.92;
           creatures.ariaArmR.rotation.x *= 0.9; creatures.ariaArmL.rotation.x *= 0.9;
           creatures.ariaArmR.rotation.z = 0; creatures.ariaArmL.rotation.z = 0;
@@ -1754,8 +1929,8 @@
       /* ---- 火星狗:趴着歇(摇尾/抬头/喘气) → 起身 → 绕客厅散步 → 回趴位趴下,循环 ---- */
       var DG = creatures._dg;
       if (!DG) DG = creatures._dg = { mode: 'lie', timer: 6, k: 0, i: 0, yaw: HOME.yaw, phase: 0, w: 0 };
-      if (endedKey === 'dog') {
-        /* 驾驶结束交还:驾驶中借用的 'pause' 立即交还——已站稳就
+      if (exitKey === 'dog') {
+        /* 退出附身交还:驾驶中借用的 'pause' 立即交还——已站稳就
            转散步且路点对准最近一站,从被开到的地方自己走回散步
            路线;起身没起完(k<1)先走 rise 把身起完再散步,不硬置 k */
         DG.timer = 0; DG.blocked = false;
@@ -1769,14 +1944,23 @@
           DG.i = _gBest;
         } else DG.mode = 'rise';
       }
-      if (driving('dog')) {
-        /* 附身驾驶(仅有输入时):先起身(k→1),再按玩家方向散步;mode 借 'pause'
-           让下方公共段(尾巴/头/耳朵)走站立张望分支,w 在本块自管 */
-        DG.k += (1 - DG.k) * Math.min(1, dtc * 2.5);
-        DG.blocked = false;
-        if (possessStep(DG, dog, MARS.BODY_R.pet, 'pet', true, 1.8, 0)) DG.phase += dtc * 9;
-        DG.w += ((DG.moving ? 1 : 0) - DG.w) * Math.min(1, dtc * 6);
-        DG.mode = 'pause'; DG.timer = 2;
+      if (POSK === 'dog') {
+        if (driving('dog')) {
+          /* 附身驾驶:先起身(k→1),再按玩家方向散步;mode 借 'pause'
+             让下方公共段(尾巴/头/耳朵)走站立张望分支,w 在本块自管 */
+          DG.k += (1 - DG.k) * Math.min(1, dtc * 2.5);
+          DG.blocked = false;
+          if (possessStep(DG, dog, MARS.BODY_R.pet, 'pet', true, 1.8, 0)) DG.phase += dtc * 9;
+          DG.w += ((DG.moving ? 1 : 0) - DG.w) * Math.min(1, dtc * 6);
+          DG.mode = 'pause'; DG.timer = 2;
+        } else {
+          /* 附身待命:保持当前姿态原地不动——趴着就继续趴着,站着
+             就站着张望;lie/rise/walk/pause 的计时与模式一律冻结,
+             退出附身后才从 exitKey 分支续上原来的节奏 */
+          DG.moving = false; DG.blocked = false;
+          DG.w += (0 - DG.w) * Math.min(1, dtc * 6);
+          if (DG.mode === 'walk' || DG.mode === 'pause') DG.mode = 'pause', DG.timer = Math.max(DG.timer, 2);
+        }
       } else if (DG.mode === 'lie') {
         DG.timer -= dtc;
         if (DG.timer <= 0) DG.mode = 'rise';
@@ -2010,14 +2194,15 @@
       // 跨门槛系数:正穿气闸门(带 pass 的 move 阶段)时渐入高抬腿,出门后渐回常态
       var stepTgt = (EV.lockStage >= 0 && EV.stages && EV.stages[EV.lockStage] && EV.stages[EV.lockStage].pass) ? 1 : 0;
       EV.stepK += (stepTgt - EV.stepK) * Math.min(1, dtc * 3.5);
-      if (endedKey === 'eva' && EV.lockStage < 0) EV.wait = 0;   // 驾驶结束交还:清掉路点暂停,从当前位置直奔当前巡逻点续行
-      if (driving('eva')) {
-        /* 附身驾驶(仅有输入时):借 evMoveTo 的速度规划(起步缓加速/临近刹车)朝
-           玩家方向走;气闸互锁阶段不可附身(possessEnter 已拦),本
-           分支只会出现在 lockStage < 0 时。脚底高度由块尾公共段处理。
-           松开输入即落回下方巡逻/互锁分支,自己走回巡逻路线 */
-        evMoveTo(eva.position.x + (PDRV.x || 0) * 3, eva.position.z + (PDRV.z || 0) * 3, null);
-        if (EV.moving) evAnimWalk(); else evAnimIdle();
+      if (exitKey === 'eva' && EV.lockStage < 0) EV.wait = 0;   // 退出附身交还:清掉路点暂停,从当前位置直奔当前巡逻点续行
+      if (POSK === 'eva') {
+        /* 附身中:驾驶或原地待命;巡逻一律冻结(互锁阶段本就不可附身) */
+        if (driving('eva')) {
+          /* 借 evMoveTo 的速度规划(起步缓加速/临近刹车)朝玩家方向走;
+             脚底高度由块尾公共段处理 */
+          evMoveTo(eva.position.x + (PDRV.x || 0) * 3, eva.position.z + (PDRV.z || 0) * 3, null);
+          if (EV.moving) evAnimWalk(); else evAnimIdle();
+        } else { EV.moving = false; EV.vel = 0; evAnimIdle(); }
       } else if (EV.lockStage >= 0) {
         var stage = EV.stages[EV.lockStage];
         if (!stage) {                     // 阶段走完 → 等同到达带 lock 的路点
@@ -2070,9 +2255,8 @@
         { x: -20.5, z: 17.2, pause: 3.0 }    // 南带(顺便看狗)
       ];
       RB.tt += dt;
-      if (endedKey === 'robot') {
-        /* 驾驶结束交还:路点对准最近一站,松开输入的下一帧就自己
-           开回巡逻路线,不必等 Esc */
+      if (exitKey === 'robot') {
+        /* 退出附身交还:路点对准最近一站,自己开回巡逻路线 */
         RB.wait = 0;
         var _rBest = 0, _rBd = 1e9;
         for (var _ri = 0; _ri < WAY.length; _ri++) {
@@ -2081,13 +2265,13 @@
         }
         RB.i = _rBest;
       }
-      if (driving('robot')) {
-        /* 附身驾驶(仅有输入时):与巡逻同套轮式动力学(加速度收敛/轮转同步/转向
-           侧倾/刹车俯仰),方向与推力读玩家输入;wait 清零,松开输入
-           即落回下方巡逻分支,从当前位置续巡逻 */
+      if (POSK === 'robot') {
+        /* 附身中:与巡逻同套轮式动力学(加速度收敛/轮转同步/转向
+           侧倾/刹车俯仰),方向与推力读玩家输入;无输入时滑行停稳
+           原地张望,巡逻一律冻结,退出附身后才续巡逻 */
         RB.wait = 0;
         var rMx = PDRV.x || 0, rMz = PDRV.z || 0;
-        if (Math.hypot(rMx, rMz) > 0.08) {
+        if (driving('robot') && Math.hypot(rMx, rMz) > 0.08) {
           var rPrevVel = RB.vel;
           RB.vel += MARS.clamp(1.35 - RB.vel, -1.5 * dtc, 1.1 * dtc);
           RB.acc = (RB.vel - rPrevVel) / Math.max(dtc, 0.001);
@@ -2201,9 +2385,40 @@
       if (gateDine) {
       /* ---- 厨师机器人阿铁:灶台前翻炒,每 17s 转身向出餐台上菜一次 ----
        * 朝向在「灶台向 (DINE_G+π)」与「出餐台向 (DINE_G)」间平滑转;
-       * 炒菜时右臂画圈翻炒、左手偶尔颠锅;上菜时双臂前伸端盘。 */
+       * 炒菜时右臂画圈翻炒、左手偶尔颠锅;上菜时双臂前伸端盘。
+       * 【2026-12-03 可驾驶化】此前阿铁是 move=false 定点岗位(同女孩
+       * 的报障):现附身可驾驶——POSK 段按玩家方向开(轮转由实际位移
+       * 推进),无输入原地待命(不翻炒、不转身上菜);退出附身后
+       * returning 段自己开回灶台,到岗才恢复下方翻炒循环 */
       var CF = creatures._cf;
-      if (!CF) CF = creatures._cf = { yaw: DINE_G + Math.PI, prevYaw: DINE_G + Math.PI, rock: 0 };
+      if (!CF) CF = creatures._cf = { yaw: DINE_G + Math.PI, prevYaw: DINE_G + Math.PI, rock: 0, phase: 0, moving: false, returning: false };
+      if (POSK === 'chef' || CF.returning) {
+        var cfHome = POSK === 'chef';
+        if (cfHome) CF.returning = false;
+        var cfPx = chef.position.x, cfPz = chef.position.z;
+        if (cfHome) {
+          if (driving('chef')) possessStep(CF, chef, MARS.BODY_R.robot, 'robot', false, 1.25, 0);
+        } else if (shiftWalk(CF, chef, chefPos.x, chefPos.z, 0.95, MARS.BODY_R.robot, 'robot', false)) {
+          CF.returning = false;
+        }
+        var cfMd = Math.hypot(chef.position.x - cfPx, chef.position.z - cfPz);
+        CF.moving = cfMd > 0.0001;
+        if (creatures.chefWheels) {
+          for (var cwi2 = 0; cwi2 < creatures.chefWheels.length; cwi2++) {
+            creatures.chefWheels[cwi2].g.rotation.x += cfMd / 0.07;   // 轮转 = 位移 / 轮径(前进为正,与差速转身公式同号)
+          }
+        }
+        /* 待命/行驶姿态:双臂收回身前,头回正,机身侧倾回正 */
+        creatures.chefArmR.rotation.x += (-0.35 - creatures.chefArmR.rotation.x) * Math.min(1, dtc * 6);
+        creatures.chefArmR.rotation.z *= 0.9;
+        creatures.chefArmL.rotation.x += (-0.35 - creatures.chefArmL.rotation.x) * Math.min(1, dtc * 6);
+        creatures.chefHead.rotation.x *= 0.9; creatures.chefHead.rotation.y *= 0.9;
+        chef.rotation.z *= 0.85;
+        CF.prevYaw = CF.yaw;
+        var cBlinkP = (t % 4.1) < 0.13 ? 0.12 : 1;
+        creatures.chefEyes[0].scale.y = cBlinkP;
+        creatures.chefEyes[1].scale.y = cBlinkP;
+      } else {
       var cfCycle = t % 17;
       var cfPlate = cfCycle > 12.5 && cfCycle < 15.5;
       var cfYawT = cfPlate ? DINE_G : DINE_G + Math.PI;
@@ -2236,6 +2451,7 @@
       var cBlink = (t % 4.1) < 0.13 ? 0.12 : 1;
       creatures.chefEyes[0].scale.y = cBlink;
       creatures.chefEyes[1].scale.y = cBlink;
+      }
 
       /* ---- 送餐机器人小跑:出餐台装餐 → 逐桌送餐 → 回出餐台,循环 ----
        * 路点为 dining 本地坐标经 dineW 换算;装餐完成餐罩出现,
@@ -2253,9 +2469,8 @@
         { p: SV_PASS, pause: 2.2, kind: 'pass' },
         { p: dineW(0.9, -2.2), pause: 2.8, kind: 'table' }
       ];
-      if (endedKey === 'server') {
-        /* 驾驶结束交还:路点对准最近一站,松开输入的下一帧就自己
-           开回送餐路线,不必等 Esc */
+      if (exitKey === 'server') {
+        /* 退出附身交还:路点对准最近一站,自己开回送餐路线 */
         SV.wait = 0;
         var _sBest = 0, _sBd = 1e9;
         for (var _si = 0; _si < SERVER_WAY.length; _si++) {
@@ -2264,12 +2479,12 @@
         }
         SV.i = _sBest;
       }
-      if (driving('server')) {
-        /* 附身驾驶(仅有输入时):与 BOOPER 同套轮式动力学;餐罩状态保持不变,
-           松开输入即落回下方送餐分支,从当前位置续行 */
+      if (POSK === 'server') {
+        /* 附身中:与 BOOPER 同套轮式动力学;餐罩状态保持不变;
+           无输入时滑行停稳原地待命,送餐一律冻结,退出后才续行 */
         SV.wait = 0;
         var sMx = PDRV.x || 0, sMz = PDRV.z || 0;
-        if (Math.hypot(sMx, sMz) > 0.08) {
+        if (driving('server') && Math.hypot(sMx, sMz) > 0.08) {
           var sPrevVel2 = SV.vel;
           SV.vel += MARS.clamp(1.30 - SV.vel, -1.6 * dtc, 1.2 * dtc);
           SV.acc = (SV.vel - sPrevVel2) / Math.max(dtc, 0.001);

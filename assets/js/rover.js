@@ -139,9 +139,10 @@
     box(mInner, 0.62, 0.60, 0, 0.50, 0.14, 0.30, { noShadow: true });                // 中央扶手
     /* 中控大屏(自绘 UI:导航路线/电量/目的地) */
     var scrCanvas = document.createElement('canvas');
-    scrCanvas.width = 256; scrCanvas.height = 168;
+    scrCanvas.width = 768; scrCanvas.height = 504;   // 【分辨率修复 2026-12-03】256×168 → ×3(中控屏贴脸看,原 474px/m 但字小;×3 后细节锐利)
     (function drawScreen() {
       var x = scrCanvas.getContext('2d');
+      x.setTransform(3, 0, 0, 3, 0, 0);
       x.fillStyle = '#0a141c'; x.fillRect(0, 0, 256, 168);
       x.strokeStyle = '#1e4a5a'; x.lineWidth = 2; x.strokeRect(4, 4, 248, 160);
       x.strokeStyle = '#3f7a8a'; x.lineWidth = 1;
@@ -162,6 +163,7 @@
       x.fillStyle = '#ffd98a'; x.font = 'bold 12px Arial'; x.fillText('MARS NAV · 杰泽罗', 12, 22);
     })();
     var scrTex = new THREE.CanvasTexture(scrCanvas);
+    scrTex.anisotropy = 8;
     scrTex.colorSpace = THREE.SRGBColorSpace;
     var scrMat = new THREE.MeshBasicMaterial({ map: scrTex, color: 0x596068 });
     var screen = new THREE.Mesh(new THREE.PlaneGeometry(0.54, 0.36), scrMat);

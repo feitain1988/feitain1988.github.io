@@ -666,21 +666,28 @@
     /* ---- 实体第一视角(附身):相机钉在被选中实体的头部高度与朝向,
        跟随其实时移动;WASD/方向键/虚拟摇杆接管驾驶——输入经
        MARS.possessDrive 交给 creatures.js 的附身分支(共用碰撞,不
-       穿墙穿物);松开按键即把移动控制权交回实体原状态机(相机
-       继续附身跟随),它会从当前位置自己走回巡逻路线,Esc 退出同理。
+       穿墙穿物、不穿其他实体);【2026-12-03 改】附身期间实体完全
+       听操控者:松开按键只是原地停下待命,不再自动恢复巡逻走动;
+       只有 Esc/按钮退出附身后,它才从当前位置自己走回巡逻路线。
        flip:模型面朝局部 -z(真人/狗)= true,+z(机器人)= false;
        eye/fwd:估算眼高与相机前置量(头部对象校验通过时改用真实
-       头部坐标,见 updatePossess)。move=false 的是定点岗位(坐着
-       看电视的女孩、灶台前的阿铁):只能借眼睛看,不能替它走。 ---- */
+       头部坐标,见 updatePossess)。
+       【2026-12-03 全员可驾驶】此前女孩(坐沙发)与阿铁(守灶台)
+       是 move=false 的定点岗位,附身后按 WASD 纹丝不动,用户报
+       障。现全部实体可驾驶:女孩被驾驶时起身离座、退出后自己
+       走回沙发坐下;阿铁被驾驶时离灶、退出后自己开回灶台。
+       【附身礼仪 2026-12-03】附身期间运动权限完全归操控者:实体
+       不再按巡逻/值守状态机自行走动,松开按键就原地静止待命,
+       只有退出附身(Esc/按钮)后才恢复巡逻/归队(creatures.js)。 ---- */
     var ENT_DEF = {
-      astro1:   { obj: 'a1',     name: '基地女孩',            eye: 1.02, fwd: 0.26, flip: true,  move: false, head: function () { return creatures.a1.userData.head; }, note: '她正窝在沙发上看动画片,就借她的眼睛看一会儿吧' },
+      astro1:   { obj: 'a1',     name: '基地女孩',            eye: 1.02, fwd: 0.26, flip: true,  move: true,  head: function () { return creatures.a1.userData.head; } },
       astro2:   { obj: 'a2',     name: '女队员 · 图书管理员', eye: 1.42, fwd: 0.24, flip: true,  move: true,  head: function () { return creatures.a2.userData.head; } },
       astro3:   { obj: 'a3',     name: '指令长',              eye: 1.52, fwd: 0.24, flip: true,  move: true,  head: function () { return creatures.a3.userData.head; } },
       humanoid: { obj: 'aria',   name: 'ARIA · 人形助手',     eye: 1.50, fwd: 0.24, flip: false, move: true,  head: function () { return creatures.ariaHead; } },
       robot:    { obj: 'robot',  name: 'BOOPER · 家政机器人', eye: 0.74, fwd: 0.26, flip: false, move: true,  head: function () { return creatures.robotHead; } },
       dog:      { obj: 'dog',    name: '火星狗',              eye: 0.55, fwd: 0.34, flip: true,  move: true,  head: function () { return creatures.dogHead; } },
       eva:      { obj: 'eva',    name: 'EVA 出舱宇航员',      eye: 1.55, fwd: 0.26, flip: true,  move: true,  head: function () { return creatures.eva.userData.head; } },
-      chef:     { obj: 'chef',   name: '阿铁 · 厨师机器人',   eye: 0.84, fwd: 0.26, flip: false, move: false, head: function () { return creatures.chefHead; }, note: '阿铁正在灶台前掌勺,离不开火,就借它的眼睛看看后厨' },
+      chef:     { obj: 'chef',   name: '阿铁 · 厨师机器人',   eye: 0.84, fwd: 0.26, flip: false, move: true,  head: function () { return creatures.chefHead; } },
       server:   { obj: 'server', name: '小跑 · 送餐机器人',   eye: 1.08, fwd: 0.26, flip: false, move: true,  head: function () { return creatures.serverHead; } }
     };
     var possess = { on: false, station: null, def: null, obj: null, yawOff: 0, pitch: -0.02, lastStation: null };
@@ -715,11 +722,9 @@
       MARS.possessKey = def.obj;
       MARS.possessDrive.x = 0; MARS.possessDrive.z = 0;
       document.body.classList.add('possess');
-      if (possessName) possessName.textContent = '🎥 第一视角 · ' + def.name + (def.move ? '' : ' · 定点值守中');
+      if (possessName) possessName.textContent = '🎥 第一视角 · ' + def.name;
       viewMode = 'entity'; syncViewBar();
-      MARS.ui.showTip(def.move
-        ? '🎥 已进入' + def.name + '的第一视角:WASD / 方向键驾驶 · 拖动画面转头 · Esc 退出'
-        : '🎥 ' + def.note, 4600);
+      MARS.ui.showTip('🎥 已进入' + def.name + '的第一视角:WASD / 方向键驾驶(松开即停,附身期间它不会自己走动) · 拖动画面转头 · Esc 退出后恢复巡逻', 4600);
       return true;
     }
     function exitPossess(silent) {

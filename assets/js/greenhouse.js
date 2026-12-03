@@ -376,21 +376,22 @@
       tm.add(box(mMetalDark, 0, 0, 0, 0.34, 0.95, 0.34));
       tm.add(box(mMetal, 0, 0.95, 0, 0.5, 0.08, 0.5, false));
       var cv = document.createElement('canvas');
-      cv.width = 192; cv.height = 128;
+      cv.width = 576; cv.height = 384;   // 【分辨率修复 2026-12-03】192×128+Nearest → ×3;drawTerm 入口 setTransform(×3)
       termCtx = cv.getContext('2d');
       termTex = new THREE.CanvasTexture(cv);
-      termTex.magFilter = THREE.NearestFilter;
+      termTex.magFilter = THREE.LinearFilter;
+      termTex.anisotropy = 8;
       termTex.colorSpace = THREE.SRGBColorSpace;
       var scr = new THREE.Mesh(
         new THREE.PlaneGeometry(0.78, 0.52),
         new THREE.MeshBasicMaterial({ map: termTex })
       );
-      scr.position.set(0, 1.42, 0.09);
+      scr.position.set(0, 1.42, 0.055);
       scr.rotation.x = -0.28;
       scr.castShadow = false;
       tag(scr);
       tm.add(scr);
-      var shell = box(mMetalDark, 0, 1.13, 0.02, 0.9, 0.62, 0.08, false);
+      var shell = box(mMetalDark, 0, 1.13, 0.02, 0.9, 0.62, 0.03, false);   // 【纸薄化 2026-12-03】终端背壳 0.08 → 0.03
       shell.rotation.x = -0.28;
       tag(shell);
       tm.add(shell);
@@ -399,6 +400,7 @@
     })();
     function drawTerm(t) {
       var g = termCtx, W = 192, H = 128;
+      g.setTransform(3, 0, 0, 3, 0, 0);
       g.fillStyle = '#0a1410'; g.fillRect(0, 0, W, H);
       g.strokeStyle = '#1e3a30'; g.lineWidth = 2; g.strokeRect(2, 2, W - 4, H - 4);
       g.fillStyle = '#8ff0a4'; g.font = 'bold 15px Consolas,monospace';

@@ -75,12 +75,17 @@
      * 等绝对坐标元素 x +64 保持原构图位置)。 */
     var screenMesh;
     (function buildScreen() {
-      group.add(box(MARS.matLambert(null, { color: 0x0a0a0c }), 0, F + 0.2, SCREEN_Z + 0.1, 9.8, 4.6, 0.45));
+      group.add(box(MARS.matLambert(null, { color: 0x0a0a0c }), 0, F + 0.2, SCREEN_Z + 0.29, 9.8, 4.6, 0.06));   // 【纸薄化 2026-12-03】背板 0.45 → 0.06:银幕是纸一样薄的面板,只留薄背板当前框;前脸位置不变(SCREEN_Z+0.32,幕面 +0.34)
       var cv = document.createElement('canvas');
-      cv.width = 320; cv.height = 144;
+      /* 【分辨率修复 2026-12-03】320×144 + NearestFilter 贴 9.4m 银幕
+       * 只有 34 px/m,海报字全是锯齿块。座位距幕 3~7m,升到
+       * 1920×864(204 px/m):drawScreen 仍按 320×144 虚拟坐标绘制,
+       * 入口 setTransform(×6) 放大;过滤 Linear + 各向异性 8 */
+      cv.width = 1920; cv.height = 864;
       var ctx = cv.getContext('2d');
       var tex = new THREE.CanvasTexture(cv);
-      tex.magFilter = THREE.NearestFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = 8;
       tex.colorSpace = THREE.SRGBColorSpace;
       screenMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(9.4, 4.3),
@@ -162,6 +167,7 @@
     /* ================= 银幕画面动态绘制 ================= */
     function drawScreen(t) {
       var g = cinema.screen.ctx, W = 320, H = 144;
+      g.setTransform(6, 0, 0, 6, 0, 0);   // 320×144 虚拟坐标 → 1920×864 画布
       if (!MARS.cinemaState.playing) {
         var grad = g.createLinearGradient(0, 0, 0, H);
         grad.addColorStop(0, '#101a30'); grad.addColorStop(1, '#2a1420');
@@ -170,7 +176,7 @@
           var sx = (i * 61 + 13) % W, sy = (i * 37 + 7) % (H - 40);
           g.fillStyle = i % 6 ? '#6a7a9a' : '#d8e8ff';
           g.globalAlpha = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 2 + i));
-          g.fillRect(sx, sy, 1, 1);
+          g.fillRect(sx, sy, 0.5, 0.5);   // 高清画布下星点收细
         }
         g.globalAlpha = 1;
         g.fillStyle = '#c0582e';
@@ -186,8 +192,8 @@
         g.font = '12px Consolas, monospace';
         g.fillText('▶ 点击银幕 · 接入影视库放映', W / 2, 84);
         g.globalAlpha = 1;
-        g.fillStyle = 'rgba(0,0,0,.10)';
-        for (var y = 0; y < H; y += 4) g.fillRect(0, y, W, 1);
+        g.fillStyle = 'rgba(0,0,0,.05)';
+        for (var y = 0; y < H; y += 4) g.fillRect(0, y, W, 0.5);
       } else {
         var flick = 0.92 + 0.08 * Math.sin(t * 30) * Math.random();
         g.fillStyle = 'rgb(' + (235 * flick | 0) + ',' + (235 * flick | 0) + ',' + (240 * flick | 0) + ')';
@@ -196,13 +202,14 @@
         g.fillRect(0, 0, W, 14); g.fillRect(0, H - 14, W, 14);
         for (var k = 0; k < 90; k++) {
           g.fillStyle = 'rgba(0,0,0,.06)';
-          g.fillRect(Math.random() * W, Math.random() * H, 2, 2);
+          g.fillRect(Math.random() * W, Math.random() * H, 0.8, 0.8);
         }
         g.fillStyle = '#101418';
         g.font = 'bold 16px Consolas, monospace';
         g.textAlign = 'center';
         g.fillText('NOW PLAYING · 正在放映', W / 2, H / 2 + 5);
       }
+      g.setTransform(1, 0, 0, 1, 0, 0);
       cinema.screen.tex.needsUpdate = true;
     }
 

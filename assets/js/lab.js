@@ -86,7 +86,7 @@
         g.add(core);
       }
       // 台面数据屏
-      var scr = vox(MARS.matBasic(null, { color: 0x9fe0ff }), 1.55, 1.0, -0.3, 0.05, 0.42, 0.6, { castShadow: false });
+      var scr = vox(MARS.matBasic(null, { color: 0x9fe0ff }), 1.55, 1.0, -0.3, 0.02, 0.42, 0.6, { castShadow: false });   // 【纸薄化 2026-12-03】台面数据屏 0.05 → 0.02
       scr.rotation.z = -0.12;
       g.add(scr);
       return g;

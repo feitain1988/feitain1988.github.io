@@ -433,15 +433,16 @@
 
       // 双储氧罐(白罐 + 绿环 + O₂ 标牌)
       var o2Tex = (function () {
-        var c = document.createElement('canvas'); c.width = 96; c.height = 64;
+        var c = document.createElement('canvas'); c.width = 288; c.height = 192;   // 【分辨率修复 2026-12-03】O₂ 标牌 ×3
         var x = c.getContext('2d');
+        x.setTransform(3, 0, 0, 3, 0, 0);
         x.fillStyle = '#e8f4ee'; x.fillRect(0, 0, 96, 64);
         x.strokeStyle = '#2a7a4a'; x.lineWidth = 4; x.strokeRect(4, 4, 88, 56);
         x.fillStyle = '#1a6a3a'; x.font = 'bold 38px Arial';
         x.textAlign = 'center'; x.textBaseline = 'middle';
         x.fillText('O₂', 48, 34);
         var t = new THREE.CanvasTexture(c);
-        t.magFilter = THREE.NearestFilter;
+        t.magFilter = THREE.LinearFilter;
         t.colorSpace = THREE.SRGBColorSpace;
         return t;
       })();
@@ -505,10 +506,11 @@
         mast.add(lamp);
         lamps.push(lamp);
       });
-      var sc = document.createElement('canvas'); sc.width = 160; sc.height = 112;
+      var sc = document.createElement('canvas'); sc.width = 480; sc.height = 336;   // 【分辨率修复 2026-12-03】160×112+Nearest → ×3;drawScr 入口 setTransform(×3)
       var sctx = sc.getContext('2d');
       var stex = new THREE.CanvasTexture(sc);
-      stex.magFilter = THREE.NearestFilter;
+      stex.magFilter = THREE.LinearFilter;
+      stex.anisotropy = 8;
       stex.colorSpace = THREE.SRGBColorSpace;
       var scrPlate = new THREE.Mesh(
         new THREE.PlaneGeometry(0.74, 0.52),
@@ -520,6 +522,7 @@
       mast.add(scrPlate);
       function drawScr(t) {
         var x = sctx, W = 160, H = 112;
+        x.setTransform(3, 0, 0, 3, 0, 0);
         x.fillStyle = '#06140c'; x.fillRect(0, 0, W, H);
         x.strokeStyle = '#1e3a30'; x.lineWidth = 2; x.strokeRect(2, 2, W - 4, H - 4);
         x.fillStyle = '#6cff9e'; x.font = 'bold 13px Consolas,monospace';
@@ -569,10 +572,11 @@
         body.castShadow = true;
         tag(body, 'storage', '储能阵列 · 电力保障 🔋');
         rack.add(body);
-        var c = document.createElement('canvas'); c.width = 128; c.height = 192;
+        var c = document.createElement('canvas'); c.width = 384; c.height = 576;   // 【分辨率修复 2026-12-03】128×192+Nearest → ×3;drawScr 入口 setTransform(×3)
         var ctx = c.getContext('2d');
         var tex = new THREE.CanvasTexture(c);
-        tex.magFilter = THREE.NearestFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.anisotropy = 8;
         tex.colorSpace = THREE.SRGBColorSpace;
         var scr = new THREE.Mesh(
           new THREE.PlaneGeometry(0.88, 1.45),
@@ -612,6 +616,7 @@
       function drawScr(t) {
         screens.forEach(function (s) {
           var x = s.ctx, W = 128, H = 192;
+          x.setTransform(3, 0, 0, 3, 0, 0);
           /* SOC 读能源模型真值(base.update 积分),机柜间留 ±1.5% 个体差 */
           var soc = MARS.clamp((MARS.energy ? MARS.energy.soc : 66) + (s.i - 1) * 1.5, 5, 100);
           x.fillStyle = '#0a1410'; x.fillRect(0, 0, W, H);
@@ -908,8 +913,9 @@
         mp.add(postM);
       });
       var boardCv = document.createElement('canvas');
-      boardCv.width = 512; boardCv.height = 128;
+      boardCv.width = 1024; boardCv.height = 256;   // 【分辨率修复 2026-12-03】能源区主牌 3.6m 宽,×2 清晰化
       var bx2 = boardCv.getContext('2d');
+      bx2.setTransform(2, 0, 0, 2, 0, 0);
       bx2.fillStyle = '#101418'; bx2.fillRect(0, 0, 512, 128);
       bx2.strokeStyle = '#ffb03a'; bx2.lineWidth = 5; bx2.strokeRect(5, 5, 502, 118);
       bx2.fillStyle = '#ffd98a'; bx2.font = 'bold 44px "PingFang SC","Microsoft YaHei",sans-serif';

@@ -225,6 +225,14 @@
    * opts: { kind:'person'|'robot'|'pet', passDoor: 放行的门对象 }
    * ============================================================ */
   MARS.BODY_R = { person: 0.30, robot: 0.32, pet: 0.28 };
+  /* 动态实体身体(creatures.js 建模后登记):{p: 实体组 position 的
+   * 引用, r: 身体半径}。hitObstacle 一并查它 —— 此前只有静态障碍
+   * 与门,移动实体彼此不可见,狗能径直穿过 ARIA 的身体。现在所有
+   * 会走动的实体(狗/宇航员/指令长/女队员/ARIA/各机器人)互相都
+   * 是障碍:moveActor 的滑墙/推出逻辑对实体同样生效(返回带 x/z/r
+   * 的伪障碍即可),效果是绕行而非穿身。opts.self = 移动者自己的
+   * position 引用,跳过自身。 */
+  MARS.entityBodies = [];
   MARS.hitObstacle = function (x, z, bodyR, opts) {
     var Z = MARS.ZONES;
     if (!Z) return null;
@@ -236,6 +244,13 @@
         dx = x - o.x; dz = z - o.z; rr = o.r + bodyR;
         if (dx * dx + dz * dz < rr * rr) return o;
       }
+    }
+    var bodies = MARS.entityBodies;
+    for (i = 0; i < bodies.length; i++) {
+      var eb = bodies[i];
+      if (opts && opts.self && eb.p === opts.self) continue;
+      dx = x - eb.p.x; dz = z - eb.p.z; rr = eb.r + bodyR;
+      if (dx * dx + dz * dz < rr * rr) return { x: eb.p.x, z: eb.p.z, r: eb.r };
     }
     if (Z.doors) {
       var kind = (opts && opts.kind) || 'person';
@@ -254,6 +269,12 @@
    * 切线推出(绕行)。返回 true=位置有变化,false=完全被挡。 */
   MARS.moveActor = function (pos, dx, dz, bodyR, opts) {
     if (!dx && !dz) return true;
+    /* 实体间碰撞:把自己的 position 作为 self 传下去,hitObstacle
+     * 查动态实体时跳过自身、挡住其他所有实体 */
+    if (!opts) opts = {};
+    if (!opts.self) {
+      opts = { kind: opts.kind, passDoor: opts.passDoor, self: pos };
+    }
     var nx = pos.x + dx, nz = pos.z + dz;
     if (!MARS.hitObstacle(nx, nz, bodyR, opts)) { pos.x = nx; pos.z = nz; return true; }
     if (!MARS.hitObstacle(nx, pos.z, bodyR, opts)) { pos.x = nx; return true; }

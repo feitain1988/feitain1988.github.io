@@ -61,8 +61,15 @@
       strip.position.set(HX, F + 3.42, HZ);
       group.add(strip);
 
-      // 电视柜 + 电视(屏朝东 +x)
-      group.add(box(mWood, HX - 6.7, F, HZ, 0.55, 0.5, 2.7));
+      // 电视(屏朝东 +x)
+      /* 【删除电视柜 2026-12-03】原电视柜(木质,0.55×0.5×2.7)顶面
+       * F+0.5,柜体前面在 HX-6.425;电视放大后屏下沿降到 F+0.13、
+       * 屏面中心在 HX-6.44 —— 柜子正好横挡在屏幕下部中央约
+       * 0.37m 高一条,女孩在沙发上看屏幕永远缺一块。用户点名去
+       * 掉这块「木板」:整柜删除,电视改为纯壁挂。验算删除后视线:
+       * 沙发座面眼高约 F+1.0 → 屏下沿 F+0.13 的视线在茶几
+       * (顶 F+0.4, x=HX-5.0)上方约 0.57m 处通过,不挡;屏前
+       * 2.2m 走道内无其他物件遮挡,屏幕完整可见 */
       var tvGroup = new THREE.Group();
       tvGroup.position.set(HX - 6.55, F + 1.45, HZ);
       tvGroup.rotation.y = Math.PI / 2;
@@ -92,20 +99,30 @@
       }
       var tvFrame = new THREE.Mesh(bendGeo(5.0, 3.0),
         MARS.matLambert(T.metalDark, { side: THREE.DoubleSide }));
-      tvFrame.position.set(0, 0, 0.02);
+      tvFrame.position.set(0, 0, 0);
       tvGroup.add(tvFrame);
-      /* —— 动态电视画面 —— */
+      /* —— 动态电视画面 ——
+       * 【分辨率修复 2026-12-03】原画布 128×72 + NearestFilter 贴在
+       * 4.6×2.64m 的屏上:35 px/m,字全是马赛克,还带雪花噪点感。
+       * 观看距离:沙发约 2.7m、走近可到 0.5m —— 按近看清晰的标
+       * 准升到 1920×1080(417 px/m);drawTV 仍按 128×72 虚拟坐标
+       * 绘制,入口统一 setTransform(×15) 放大,字号/图形自动锐利。
+       * 过滤改 Linear + 各向异性 8,斜看/近看都不糊 */
       var tvCanvas = document.createElement('canvas');
-      tvCanvas.width = 128; tvCanvas.height = 72;
+      tvCanvas.width = 1920; tvCanvas.height = 1080;
       var tvCtx = tvCanvas.getContext('2d');
       var tvTex = new THREE.CanvasTexture(tvCanvas);
-      tvTex.magFilter = THREE.NearestFilter;
+      tvTex.magFilter = THREE.LinearFilter;
+      tvTex.anisotropy = 8;
       tvTex.colorSpace = THREE.SRGBColorSpace;
       var tvScreen = new THREE.Mesh(
         bendGeo(4.6, 2.64),
         new THREE.MeshBasicMaterial({ map: tvTex })
       );
-      tvScreen.position.set(0, 0, 0.11);
+      /* 【纸薄化 2026-12-03】屏与框本就是曲面片(零厚),再把屏的前置量
+       * 0.11 → 0.05:整机侧面看只剩一道薄边,框缘比屏缘高 0.014 正好
+       * 形成一圈细窄边框唇,不再有「厚板」感 */
+      tvScreen.position.set(0, 0, 0.05);
       tvGroup.add(tvScreen);
       /* 电视屏发光 → 用一盏弱蓝光照亮沙发上女孩的脸(屏幕本身是 Basic 材质不发光,
          没有这盏灯时她脸部正面没有任何光源,只剩 0x3a2620 的环境光,看起来是黑的) */
@@ -376,12 +393,12 @@
         var mon = new THREE.Group();
         mon.position.set(0.18, 0.7, o);
         mon.rotation.y = -o * 0.55;
-        mon.add(box(MARS.matLambert(T.metalDark), 0, 0, 0, 0.07, 0.55, 0.95, false));
+        mon.add(box(MARS.matLambert(T.metalDark), 0, 0, 0, 0.03, 0.55, 0.95, false));   // 【纸薄化 2026-12-03】工作台显示器 0.07 → 0.03
         var scr = new THREE.Mesh(
           new THREE.PlaneGeometry(0.86, 0.46),
           new THREE.MeshBasicMaterial({ map: T.hexFloor })
         );
-        scr.position.set(0.045, 0.02, 0);
+        scr.position.set(0.02, 0.02, 0);
         scr.rotation.y = Math.PI / 2;
         mon.add(scr);
         mon.add(box(mFrameDark, 0, -0.14, 0, 0.16, 0.16, 0.16, false));
@@ -418,6 +435,7 @@
     var tvTimer = 0;
     function drawTV(t) {
       var g = living.tv.ctx, W = 128, H = 72;
+      g.setTransform(15, 0, 0, 15, 0, 0);   // 128×72 虚拟坐标 → 1920×1080 画布
       var shows = 3;
       var cur = Math.floor(t / 7) % shows;
       g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
@@ -456,7 +474,7 @@
           var sy = (i * 23) % 54;
           g.fillStyle = i % 5 ? '#8fa8d8' : '#e8f0ff';
           g.globalAlpha = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 2 + i));
-          g.fillRect(sx, sy, 1, 1);
+          g.fillRect(sx, sy, 0.35, 0.35);   // 高清画布下星点收细(原 1 单位 = 15px 方块)
         }
         g.globalAlpha = 1;
         g.fillStyle = '#8a7a68'; g.fillRect(48, 20, 22, 22);
@@ -466,8 +484,9 @@
         g.fillStyle = '#8fd8f0'; g.font = '8px monospace';
         g.fillText('TONIGHT ONLY', 8, 12);
       }
-      g.fillStyle = 'rgba(0,0,0,.12)';
-      for (var y = 0; y < H; y += 3) g.fillRect(0, y, W, 1);
+      g.fillStyle = 'rgba(0,0,0,.05)';
+      for (var y = 0; y < H; y += 3) g.fillRect(0, y, W, 0.4);   // 扫描线只留极淡质感,不再是糊字的来源之一
+      g.setTransform(1, 0, 0, 1, 0, 0);
       living.tv.tex.needsUpdate = true;
     }
 

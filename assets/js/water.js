@@ -168,8 +168,9 @@
       g.add(pipe(-2.2, 0.1, 2.2, 0.1, 0.07, 2.0));
       // 回收率屏(读 MARS.lifeSupport.recycle / waterLevel)
       var cv = document.createElement('canvas');
-      cv.width = 256; cv.height = 144;
+      cv.width = 768; cv.height = 432;   // 【分辨率修复 2026-12-03】256×144 贴 1.7m 屏只有 150 px/m → ×3;绘制处 setTransform(×3)
       var tex = new THREE.CanvasTexture(cv);
+      tex.anisotropy = 8;
       tex.colorSpace = THREE.SRGBColorSpace;
       var scr = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.95),
         new THREE.MeshBasicMaterial({ map: tex }));
@@ -177,7 +178,7 @@
       scr.rotation.y = Math.PI;
       tag(scr, 'recovery', LBL);
       g.add(scr);
-      g.add(vox(mMetalDark, 1.6, 0.24, 2.5, 1.9, 2.2, 0.12));
+      g.add(vox(mMetalDark, 1.6, 0.24, 2.45, 1.9, 2.2, 0.05));   // 【纸薄化 2026-12-03】回收屏背板 0.12 → 0.05,前脸贴回屏面(2.42)
       recScreen = { cv: cv, tex: tex, acc: 1 };
       sign(X - 4.4, Z + 3.4, Math.PI * 0.85, 'recovery', LBL);
     })();
@@ -369,6 +370,7 @@
         if (recScreen.acc > 0.5) {
           recScreen.acc = 0;
           var c = recScreen.cv.getContext('2d');
+          c.setTransform(3, 0, 0, 3, 0, 0);
           c.fillStyle = '#0a1410'; c.fillRect(0, 0, 256, 144);
           c.fillStyle = '#55c8ff'; c.font = 'bold 17px Consolas,monospace';
           c.fillText('WATER RECOVERY', 14, 28);

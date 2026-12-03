@@ -400,13 +400,14 @@
       [40, 200].forEach(function (phiDeg) {
         var a = phiDeg * Math.PI / 180;
         var px = Math.cos(a) * 9.3, pz = Math.sin(a) * 9.3;
-        var back = new THREE.Mesh(new THREE.BoxGeometry(4.3, 2.3, 0.12), mFrameDark);
+        var back = new THREE.Mesh(new THREE.BoxGeometry(4.3, 2.3, 0.04), mFrameDark);   // 【纸薄化 2026-12-03】信息屏背壳 0.12 → 0.04
         back.position.set(px * 1.06, F + 2.9, pz * 1.06);
         back.lookAt(0, F + 2.9, 0);
         hubInterior.add(back);
         var cv = document.createElement('canvas');
-        cv.width = 384; cv.height = 192;
+        cv.width = 1536; cv.height = 768;   // 【分辨率修复 2026-12-03】384×192 贴 4.0×2.0m 屏只有 96 px/m → ×4;绘制入口 setTransform(×4)
         var tex = new THREE.CanvasTexture(cv);
+        tex.anisotropy = 8;
         tex.colorSpace = THREE.SRGBColorSpace;
         var scr = new THREE.Mesh(
           new THREE.PlaneGeometry(4.0, 2.0),
@@ -907,6 +908,7 @@
         scrT = 0;
         dome.screens.forEach(function (s, idx) {
           var g = s.ctx, W = 384, H = 192;
+          g.setTransform(4, 0, 0, 4, 0, 0);
           var grad = g.createLinearGradient(0, 0, 0, H);
           grad.addColorStop(0, '#0c1822'); grad.addColorStop(1, '#101c14');
           g.fillStyle = grad; g.fillRect(0, 0, W, H);
