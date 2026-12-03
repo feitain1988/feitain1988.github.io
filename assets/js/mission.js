@@ -286,6 +286,8 @@
     if (layer) return;
     /* 着陆交接前不开放(与全站提示总闸同一口径) */
     if (!document.body.classList.contains('explore')) return;
+    if (MARS.closeProfile) MARS.closeProfile();
+    if (MARS.closeAssistant) MARS.closeAssistant();
     if (MARS.ui) {
       if (MARS.ui.cinemaLayer) MARS.ui.closeCinema();
       if (MARS.ui.closeCard) MARS.ui.closeCard();

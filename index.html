@@ -98,6 +98,8 @@
   <button type="button" data-view="top" aria-pressed="false" aria-label="鸟瞰视角" title="鸟瞰"><span class="vb-ic" aria-hidden="true">🦅</span> <span class="vb-tx">鸟瞰</span> <kbd>4</kbd></button>
   <button type="button" data-view="space" aria-pressed="false" aria-label="太空俯瞰视角" title="太空俯瞰:从地面逐渐上升,飞抵火星轨道看整颗火星"><span class="vb-ic" aria-hidden="true">🪐</span> <span class="vb-tx">太空俯瞰</span> <kbd>5</kbd></button>
   <button type="button" id="mcOpenBtn" aria-label="任务控制中心" title="主控台 · Mission Control:全站状态集中监控"><span class="vb-ic" aria-hidden="true">🎛️</span> <span class="vb-tx">主控台</span></button>
+  <button type="button" id="profileOpenBtn" aria-label="指挥官档案" title="指挥官档案 · Commander File:站长是谁 / 项目 / 感兴趣 / 去哪找他"><span class="vb-ic" aria-hidden="true">🪪</span> <span class="vb-tx">档案</span></button>
+  <button type="button" id="assistantOpenBtn" aria-label="基地助手" title="基地助手 · Base Assistant:问状态 / 带你参观(规则版,离线)"><span class="vb-ic" aria-hidden="true">🤖</span> <span class="vb-tx">助手</span></button>
 </nav>
 
 <!-- 实体第一视角:头顶横幅(当前附身的实体名)+ 操作提示(js/main.js 驱动) -->
@@ -177,6 +179,8 @@
           <button class="mc-button" data-open="mailbox">给我留言</button>
           <button class="mc-button" data-open="guide">基地导览</button>
           <button class="mc-button" data-mc-open>🎛️ 主控台</button>
+          <button class="mc-button" data-profile-open>🪪 指挥官档案</button>
+          <button class="mc-button" data-assistant-open>🤖 基地助手</button>
         </div>
       </div>
     </div>
@@ -188,6 +192,8 @@
     <p class="page-desc">MAYFLOWER —— 一枢纽七功能区,透明拱廊相连,坐落在毅力号着陆的杰泽罗撞击坑。全基地按功能分区:生活区(居住/餐厅/运动馆/图书馆/影院)、工作区(实验室/维修车间/温室)、后勤保障区(南带:能源区/水系统/生命支持/燃料工厂)、对外区(着陆场/通信站/水冰开采场);枢纽是中央换乘节点,各功能区都有放射直达廊(西侧居住/餐厅/运动馆再规划后间距拉开、各自直达枢纽),温室—实验室另有工作区直连廊。点击任意区域即刻飞过去 ✨</p>
     <ul class="tour">
       <li data-mc-open><i>🎛️</i><div><h4>主控台 · Mission Control</h4><p>全站状态集中监控:能源 / 水氧 / 沙尘暴 / 星舰与空间站 / 告警</p></div><span>OPEN ›</span></li>
+      <li data-profile-open><i>🪪</i><div><h4>指挥官档案 · Commander File</h4><p>站长是谁 / 做过什么项目 / 感兴趣什么 / 去哪找他</p></div><span>OPEN ›</span></li>
+      <li data-assistant-open><i>🤖</i><div><h4>基地助手 · Base Assistant</h4><p>问它基地状态(能源 / 时间 / 飞船在哪),或让它带你去任何地方</p></div><span>OPEN ›</span></li>
       <li data-goto="plaza"><i>🏛️</i><div><h4>中央枢纽</h4><p>全息台 · 地球树 · 信息屏</p></div><span>GO ›</span></li>
       <li data-goto="living"><i>🛋️</i><div><h4>居住</h4><p>沙发 · MARS TV · 火星狗 · 机器人</p></div><span>GO ›</span></li>
       <li data-goto="bed"><i>🛏️</i><div><h4>床铺角</h4><p>床 · 海报 · 火星夜景</p></div><span>GO ›</span></li>
@@ -649,6 +655,7 @@
     <p>你是他迎接的第 1,024 位访客。橙色肩章是基地最高衔级,也是全火星唯一的时尚单品。</p>
     <p>全息台实行换班制:他和 ARIA 轮流在岗,在岗位前交接——他下班后会去居住区串门、到地球树旁歇脚,再回来接 ARIA 的班。所以别奇怪他不在原地,迎宾官也是要下班的。</p>
     <p class="dim">他正在说:「欢迎来到人类第一个外星家园。」</p>
+    <p><button class="mc-button" data-profile-open>🪪 查看指挥官档案</button></p>
   </article>
 
   <article class="page" id="page-eva" data-station="eva">
@@ -709,6 +716,8 @@
 <script src="assets/js/landing.js"></script>
 <script src="assets/js/ui.js"></script>
 <script src="assets/js/mission.js"></script>
+<script src="assets/js/profile.js"></script>
+<script src="assets/js/assistant.js"></script>
 <script src="assets/js/minimap.js"></script>
 <script src="assets/js/sound.js"></script>
 <script src="assets/js/main.js"></script>
