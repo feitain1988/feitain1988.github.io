@@ -81,6 +81,9 @@
      */
     function astronaut(pose, skin, hair, top, pants, kind) {
       kind = kind || 'man';
+      /* 指挥官 = 站长本人(用户自愿提供自拍参照):圆脸/短黑发/
+       * 浓直眉/宽鼻/唇边与下巴淡胡茬,仅 wave+man 这一位生效 */
+      var isCmd = (kind === 'man' && pose === 'wave');
       var g = new THREE.Group();
       var S  = kind === 'girl' ? 0.68 : (kind === 'woman' ? 0.92 : 1.0);
       var HB = kind === 'girl' ? 1.15 : 1.0;
@@ -226,10 +229,10 @@
       g.add(head);
       head.add(cylV(mSkin, 0.050, 0.062, 0.17, 0, 0.0, 0));
       var skull = sph(mSkin, 0.125 * HB, 0, 0.135 * HB, 0);
-      skull.scale.set(0.94, 1.10, 0.99);
+      skull.scale.set(isCmd ? 1.04 : 0.94, isCmd ? 1.05 : 1.10, 0.99);   // 指挥官:更宽更圆的脸型
       head.add(skull);
       var jaw = sph(mSkin, 0.096 * HB, 0, 0.052 * HB, -0.016 * HB);
-      jaw.scale.set(0.88, 0.78, 0.92);
+      jaw.scale.set(isCmd ? 1.05 : 0.88, isCmd ? 0.86 : 0.78, 0.92);      // 指挥官:下颌更饱满圆润
       head.add(jaw);
       var mPupil = MARS.matStd(null, { color: 0x0a0a0a, roughness: 0.2 });
       var mLash = MARS.matStd(null, { color: 0x1a1210, roughness: 0.6 });
@@ -255,11 +258,11 @@
         lash.rotation.z = Math.PI / 2;
         lash.castShadow = false;
         head.add(lash);
-        var brow = cap(mHair, 0.0065 * HB, 0.020 * HB, s * 0.045 * HB, 0.184 * HB, -0.110 * HB);
+        var brow = cap(mHair, (isCmd ? 0.0105 : 0.0065) * HB, (isCmd ? 0.034 : 0.020) * HB, s * 0.045 * HB, (isCmd ? 0.181 : 0.184) * HB, -0.110 * HB);
         brow.rotation.z = Math.PI / 2;
         head.add(brow);
         /* 颧骨:面颊最宽处的微微隆起,侧光下脸型立刻立体 */
-        var cheek = sph(mSkin, 0.031 * HB, s * 0.070 * HB, 0.104 * HB, -0.080 * HB);
+        var cheek = sph(mSkin, (isCmd ? 0.037 : 0.031) * HB, s * (isCmd ? 0.077 : 0.070) * HB, (isCmd ? 0.098 : 0.104) * HB, -0.080 * HB);
         cheek.scale.set(1.0, 0.72, 0.72);
         head.add(cheek);
         /* 腮红:极淡的玫瑰色(次表面散射的血色感),女队员/女孩更明显 */
@@ -285,20 +288,32 @@
       noseBridge.rotation.x = 0.30;
       head.add(noseBridge);
       var nose = sph(mSkinWarm, 0.0145 * HB, 0, 0.100 * HB, -0.122 * HB);
-      nose.scale.set(0.85, 1.05, 0.95);
+      nose.scale.set(isCmd ? 1.05 : 0.85, 1.05, 0.95);   // 指挥官:鼻头更宽厚
       head.add(nose);
       [-1, 1].forEach(function (s) {
-        var ala = sph(mSkinWarm, 0.0082 * HB, s * 0.0135 * HB, 0.091 * HB, -0.116 * HB);
+        var ala = sph(mSkinWarm, 0.0082 * HB, s * (isCmd ? 0.0165 : 0.0135) * HB, 0.091 * HB, -0.116 * HB);
         ala.castShadow = false;
         head.add(ala);
       });
       /* 唇:上唇(薄)+ 下唇(厚,更润)+ 唇线,告别一整块色斑 */
       var lipUp = sph(mLip, 0.0175 * HB, 0, 0.0705 * HB, -0.108 * HB);
-      lipUp.scale.set(1.28, 0.30, 0.55); lipUp.castShadow = false;
+      lipUp.scale.set(isCmd ? 1.45 : 1.28, 0.30, 0.55); lipUp.castShadow = false;
       head.add(lipUp);
       var lipLo = sph(mLip, 0.0155 * HB, 0, 0.0585 * HB, -0.106 * HB);
-      lipLo.scale.set(1.05, 0.44, 0.62); lipLo.castShadow = false;
+      lipLo.scale.set(isCmd ? 1.22 : 1.05, 0.44, 0.62); lipLo.castShadow = false;
       head.add(lipLo);
+      /* 指挥官淡胡茬:唇上与下巴极淡的青影(半透明,不抢脸) */
+      if (isCmd) {
+        var mStubble = new THREE.MeshStandardMaterial({
+          color: 0x4a3626, roughness: 0.9, transparent: true, opacity: 0.16, depthWrite: false
+        });
+        var stub1 = sph(mStubble, 0.020 * HB, 0, 0.081 * HB, -0.103 * HB);
+        stub1.scale.set(1.35, 0.5, 0.45); stub1.castShadow = false;
+        head.add(stub1);
+        var stub2 = sph(mStubble, 0.024 * HB, 0, 0.030 * HB, -0.060 * HB);
+        stub2.scale.set(1.1, 0.62, 0.6); stub2.castShadow = false;
+        head.add(stub2);
+      }
       var mouthLine = cap(mLash, 0.0026 * HB, 0.020 * HB, 0, 0.0645 * HB, -0.1135 * HB);
       mouthLine.rotation.z = Math.PI / 2;
       mouthLine.castShadow = false;
@@ -320,6 +335,21 @@
       hairMesh.scale.set(0.97, 1.10, 1.0);
       hairMesh.castShadow = true;
       head.add(hairMesh);
+      if (isCmd) {
+        /* 站长发型:整齐短黑发 —— 发际线前压成平直刘海沿 + 两侧
+         * 鬓角短贴耳上,不再是光滑半球帽 */
+        hairMesh.scale.set(1.03, 1.06, 1.03);
+        hairMesh.rotation.x = 0.34;
+        var fringe = cap(mHair, 0.016 * HB, 0.105 * HB, 0, 0.207 * HB, -0.098 * HB);
+        fringe.rotation.z = Math.PI / 2;
+        fringe.scale.set(1, 1, 0.55);
+        head.add(fringe);
+        [-1, 1].forEach(function (s) {
+          var sideHair = sph(mHair, 0.030 * HB, s * 0.121 * HB, 0.155 * HB, 0.006 * HB);
+          sideHair.scale.set(0.38, 1.15, 0.95);
+          head.add(sideHair);
+        });
+      }
       if (kind === 'woman') {
         var tail = cap(mHair, 0.034, 0.17, 0, 0.03, 0.140);
         tail.rotation.x = 0.42;
@@ -671,7 +701,7 @@
       creatures.robotBeacon = beacon;
     })();
     /* ---------- 指挥官(成年男人):中央枢纽全息台旁挥臂迎客 ---------- */
-    var a3 = astronaut('wave', 0xc98d63, 0x1a1210, 0x4a5666, 0x333a44, 'man');  // 深栗短发·深灰蓝制服(橙肩章)
+    var a3 = astronaut('wave', 0xd6a075, 0x17120e, 0x4a5666, 0x333a44, 'man');  // 【站长本人定制 2026-12-03】按站长自拍调:暖调肤色·纯黑短发·圆脸浓眉(见 astronaut 内 isCmd 分支)·深灰蓝制服(橙肩章)
     a3.position.set(2.3, F, 2.9);
     a3.rotation.y = Math.PI + 0.34;   // 模型面朝局部 -z,转体后面向南侧/访客
     group.add(a3);
@@ -2134,13 +2164,13 @@
         { x: -28.0, z: 24.0, pause: 0 },     // 巡逻车西侧通过
         { x: -24.0, z: 31.0, pause: 0 },     // 巡逻车北侧通过
         { x: -16.0, z: 28.0, pause: 0 },
-        { x: -12.5, z: 23.5, pause: 0 },     // 转向维护间气阀(枢纽南南西)
-        { x: -10.40, z: 18.01, pause: 0 },   // 维护间气阀外(待进舱)
-        { x: -7.23, z: 12.48, pause: 5.0, lock: 'suitEnter' },  // ★经气阀进维护间:气幕除尘 + 抽尘脱服(除尘灯转工作态)
-        { x: -3.25, z: 5.63, pause: 5.0 },   // 经直达门进枢纽主区(维护间与主区直连)
-        { x: -7.23, z: 12.48, pause: 4.5 },   // ★出舱先回维护间:服检 + 穿服取装备(除尘灯转工作态)
-        { x: -10.40, z: 18.01, pause: 0, lock: 'suitExit' },    // 经维护间气阀出舱
-        { x: -12.5, z: 23.5, pause: 0 },     // 北行出发巡逻
+        { x: -8.0, z: 25.5, pause: 0 },      // 转向维护间气阀(枢纽正南主入口)
+        { x: 0, z: 20.8, pause: 0 },         // 维护间气阀外(待进舱)
+        { x: 0, z: 14.45, pause: 5.0, lock: 'suitEnter' },  // ★经气阀进维护间:气幕除尘 + 抽尘脱服(除尘灯转工作态)
+        { x: 0, z: 6.5, pause: 5.0 },        // 经直达门进枢纽主区(维护间与主区直连)
+        { x: 0, z: 14.45, pause: 4.5 },      // ★出舱先回维护间:服检 + 穿服取装备(除尘灯转工作态)
+        { x: 0, z: 20.8, pause: 0, lock: 'suitExit' },    // 经维护间气阀出舱
+        { x: -8.0, z: 25.5, pause: 0 },      // 离开主入口,出发巡逻
         { x: -16.0, z: 28.0, pause: 0 },
         { x: -24.0, z: 31.0, pause: 0 }      // 绕巡逻车北侧 → 回到出发点
       ];
@@ -2218,16 +2248,16 @@
       }
       /* 维护间气阀互锁顺序(维护间自带气阀,键 suitIn/suitOut):
        * 双阀互锁 —— 开一阀前先把另一阀强制关闭(hold 阶段),
-       * 顺序走完两阀都释放回感应(null)。坐标沿维护间径向轴:
-       * 外阀前 -9.53,16.50 / 气阀舱中 -8.28,14.34 / 除尘区即
-       * 终点 (tx,tz)。suitEnter 终点=除尘区;suitExit 起点=除尘
-       * 区、终点=舱外待行点。 */
+       * 顺序走完两阀都释放回感应(null)。坐标沿维护间径向轴
+       * (正南 x=0 轴线):外阀前 (0,19.05) / 气阀舱中 (0,16.55) /
+       * 除尘区即终点 (tx,tz)。suitEnter 终点=除尘区;suitExit
+       * 起点=除尘区、终点=舱外待行点。 */
       function evSuitLockStages(kind, tx, tz) {
         if (kind === 'suitEnter') return [
-          { move: [-9.53, 16.50] },
+          { move: [0, 19.05] },
           { door: 'suitIn', to: 0, waitClosed: 0.99 },
           { door: 'suitOut', to: 1, waitOpen: 0.9 },
-          { move: [-8.28, 14.34], pass: 'suitOut' },
+          { move: [0, 16.55], pass: 'suitOut' },
           { door: 'suitOut', to: 0, waitClosed: 0.05 },
           { door: 'suitIn', to: 1, waitOpen: 0.9 },
           { move: [tx, tz], pass: 'suitIn' },
@@ -2235,10 +2265,10 @@
           { door: 'suitOut', to: null }
         ];
         return [
-          { move: [-7.23, 12.48] },
+          { move: [0, 14.45] },
           { door: 'suitOut', to: 0, waitClosed: 0.99 },
           { door: 'suitIn', to: 1, waitOpen: 0.9 },
-          { move: [-8.28, 14.34], pass: 'suitIn' },
+          { move: [0, 16.55], pass: 'suitIn' },
           { door: 'suitIn', to: 0, waitClosed: 0.05 },
           { door: 'suitOut', to: 1, waitOpen: 0.9 },
           { move: [tx, tz], pass: 'suitOut' },

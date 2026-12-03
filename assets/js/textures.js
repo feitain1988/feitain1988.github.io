@@ -227,13 +227,83 @@
     return toTexture(c);
   })();
 
-  /* ---- 旗帜（深蓝 + 星）---- */
+  /* ---- 旗帜:星际联邦旗 (United Federation of Planets) ----
+   * 【换旗 2026-12-03】按用户选定换成《星际迷航》星际联邦旗:
+   * 联邦蓝底 + 中央白色徽记 —— 圆环内星空与主星,外环两枝
+   * 橄榄枝(类联合国旗构图、带星星)。旗面比例 1.6:1 与旗杆上
+   * 的旗布 (1.6×1.0) 一致,故单独用 256×160 画布矢量绘制,
+   * 不走 16px 像素贴图,保证徽记在特写下可辨认。 */
   T.flag = (function () {
-    var c = canvas(16), g = c.getContext('2d');
-    g.fillStyle = '#2d4a8f'; g.fillRect(0, 0, 16, 16);
+    var c = document.createElement('canvas');
+    c.width = 256; c.height = 160;
+    var g = c.getContext('2d');
+    var CX = 128, CY = 80;
+    // 联邦蓝底 + 极淡的星点缀(底纹,不抢徽记)
+    g.fillStyle = '#2b4396'; g.fillRect(0, 0, 256, 160);
+    g.fillStyle = 'rgba(255,255,255,0.35)';
+    [[18, 22], [238, 30], [30, 132], [228, 126], [52, 66], [206, 92], [96, 18], [168, 140]].forEach(function (s) {
+      g.fillRect(s[0], s[1], 2, 2);
+    });
+    function star5(cx, cy, r, color) {
+      g.fillStyle = color;
+      g.beginPath();
+      for (var i = 0; i < 10; i++) {
+        var rr = (i % 2 === 0) ? r : r * 0.42;
+        var a = -Math.PI / 2 + i * Math.PI / 5;
+        var x = cx + Math.cos(a) * rr, y = cy + Math.sin(a) * rr;
+        if (i === 0) g.moveTo(x, y); else g.lineTo(x, y);
+      }
+      g.closePath(); g.fill();
+    }
+    function sparkle(cx, cy, r, color) {   // 四角主星(联邦徽记中央的大星芒)
+      g.fillStyle = color;
+      g.beginPath();
+      g.moveTo(cx, cy - r); g.quadraticCurveTo(cx, cy, cx + r, cy);
+      g.quadraticCurveTo(cx, cy, cx, cy + r); g.quadraticCurveTo(cx, cy, cx - r, cy);
+      g.quadraticCurveTo(cx, cy, cx, cy - r);
+      g.closePath(); g.fill();
+    }
+    // —— 橄榄枝:左右两枝沿圆弧上扬,叶为白色椭圆,底部交汇系结
     g.fillStyle = '#ffffff';
-    px(g, 7, 3, 2, 2); px(g, 3, 9, 1, 1); px(g, 12, 8, 1, 1); px(g, 4, 4, 1, 1);
-    g.fillStyle = '#ffcf8a'; px(g, 8, 8, 3, 1); px(g, 9, 7, 1, 3); // 小十字星
+    [-1, 1].forEach(function (side) {
+      for (var k = 0; k < 7; k++) {
+        var t = k / 6;                       // 0=枝梢(近顶部) → 1=枝根(底部)
+        var ang = Math.PI * (0.62 + 0.30 * t);   // 沿左侧/右侧圆弧自上而下
+        var ex = CX + side * Math.cos(ang) * 52;
+        var ey = CY - Math.sin(ang) * 52 * 0.92 + 26 * t;
+        g.save();
+        g.translate(ex, ey);
+        g.rotate(side * (0.7 - 0.5 * t));
+        g.beginPath();
+        g.ellipse(0, 0, 8.5 - t * 2.5, 3.0, 0, 0, Math.PI * 2);
+        g.fill();
+        g.restore();
+      }
+      // 枝干弧线
+      g.strokeStyle = '#ffffff'; g.lineWidth = 2.4;
+      g.beginPath();
+      g.arc(CX, CY + 4, 55, Math.PI * (side < 0 ? 0.58 : 0.08), Math.PI * (side < 0 ? 0.92 : 0.42), side < 0);
+      g.stroke();
+    });
+    g.fillRect(CX - 7, CY + 52, 14, 3.4);    // 底部系结
+    // —— 中央徽记:白色圆环 + 内圈星空
+    g.strokeStyle = '#ffffff'; g.lineWidth = 3.4;
+    g.beginPath(); g.arc(CX, CY, 40, 0, Math.PI * 2); g.stroke();
+    g.fillStyle = '#22377c';
+    g.beginPath(); g.arc(CX, CY, 38, 0, Math.PI * 2); g.fill();
+    // 环内小星:沿内环一圈 + 散布
+    for (var s2 = 0; s2 < 12; s2++) {
+      var sa = s2 / 12 * Math.PI * 2 + 0.26;
+      star5(CX + Math.cos(sa) * 29, CY + Math.sin(sa) * 29, 3.4, '#ffffff');
+    }
+    [[-14, -16], [16, -10], [-18, 8], [12, 16], [0, 24], [-6, -26]].forEach(function (s3) {
+      star5(CX + s3[0], CY + s3[1], 2.4, 'rgba(255,255,255,0.9)');
+    });
+    // 轨道弧(徽记下部的行星轨道线)+ 中央主星芒
+    g.strokeStyle = '#ffffff'; g.lineWidth = 2.2;
+    g.beginPath(); g.ellipse(CX, CY + 6, 27, 9.5, -0.32, 0, Math.PI * 2); g.stroke();
+    sparkle(CX, CY - 4, 15, '#ffffff');
+    star5(CX, CY - 4, 4.2, '#ffffff');
     return toTexture(c);
   })();
 

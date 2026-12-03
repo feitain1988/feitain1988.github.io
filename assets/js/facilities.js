@@ -8,8 +8,8 @@
  *     事件时全员下撤,独立生命支持 + 应急物资可撑 7 天;现贴餐厅
  *     穹顶西南侧,入口塔转向餐厅、以短颈气密走廊与餐厅直连 ——
  *     风暴时不用出室外、不用穿宇航服即可进入(土埂不被走廊压)
- *   · 宇航服维护间 (-6.65,11.52) —— 枢纽主区的增压前厅:贴枢纽
- *     南南西壳边,后墙直达门经穿壳短颈直接开进枢纽主区;它唯一
+ *   · 宇航服维护间 (0,13.3) —— 枢纽主区的增压前厅:贴枢纽
+ *     南侧正中壳边(原气密门旧址、主入口轴线),后墙直达门经穿壳短颈直接开进枢纽主区;它唯一
  *     的对外出口是自带的气阀(前墙内阀 + 气阀舱 + 外阀)。动线
  *     被强制编排成 —— 出舱:主区 → 直达门 → 维护间(服检/穿服)
  *     → 内阀 → 气阀舱 → 外阀 → 舱外;回舱镜像:外阀 → 气阀舱
@@ -298,21 +298,23 @@
       }
     })();
 
-    /* ============ 3. 宇航服维护间 (-6.65,11.52):直连枢纽主区 + 自带气阀 ============
+    /* ============ 3. 宇航服维护间 (0,13.3):直连枢纽主区 + 自带气阀 ============
+     * 【迁址 2026-12-03】自枢纽南南西偏位(-6.65,11.52)迁到主区南侧
+     * 正中——原气密门所在的正南轴线(x=0),主入口回归正中。
      * 局部系:原点=房间中心,地板面 LF=0.62 与枢纽同高;+z 朝舱外
-     * (径向 -30° 出枢纽),-z 朝枢纽。后墙(z=-1.9)正中开直达门,
+     * (正南径向出枢纽),-z 朝枢纽。后墙(z=-1.9)正中开直达门,
      * 经穿壳短颈直接进枢纽主区;前墙(z=+2.05)正中是气阀内阀门,
      * 其外接气阀舱(z 2.05..4.45),舱外端是气阀外阀门 —— 对外
      * 出口只有这道气阀。三扇门都登记进 dome 的门注册表
      * (MARS.registerDoor):直达门 kind 'portal' 感应开合,内/外阀
      * kind 'inner'/'outer',由 EVA 的气阀互锁顺序强制驱动。 */
     (function buildSuitRoom() {
-      var UX = -0.5, UZ = 0.8660254;            // 径向外向单位向量(枢纽→维护间)
-      var X = 13.3 * UX, Z = 13.3 * UZ;         // (-6.65, 11.52)
+      var UX = 0, UZ = 1;                       // 径向外向单位向量(枢纽→维护间):正南
+      var X = 13.3 * UX, Z = 13.3 * UZ;         // (0, 13.3) —— 原气密门轴线
       var LF = 0.62;                            // 室内地板面(与枢纽 F 同高)
       var g = new THREE.Group();
       g.position.set(X, 0, Z);
-      g.rotation.y = -Math.PI / 6;
+      g.rotation.y = 0;
       group.add(g);
       var LBL = '🧑‍🚀 宇航服维护间 · 直连主区 / 气阀出舱';
       // 地坪(随房间转向的整板,覆盖短颈→气阀舱→门外台阶)
@@ -489,7 +491,7 @@
       function buildDoor(dRadial, kind, key, openW, panelW, panelH, hazard, pocketDrop) {
         var dg = new THREE.Group();
         dg.position.set(dRadial * UX, LF, dRadial * UZ);
-        dg.rotation.y = -Math.PI / 6;
+        dg.rotation.y = 0;
         group.add(dg);
         var postX = openW / 2 + 0.21;
         [-postX, postX].forEach(function (ox) {
@@ -549,7 +551,7 @@
         }
         if (MARS.ZONES.regionBoxes) {
           MARS.ZONES.regionBoxes.push({
-            cx: X, cz: Z, cos: Math.cos(-Math.PI / 6), sin: Math.sin(-Math.PI / 6),
+            cx: X, cz: Z, cos: 1, sin: 0,
             hw: 2.85, hd: 3.0
           });
         }
@@ -571,12 +573,12 @@
       }
       if (fac._dustLamps) {
         // 除尘气幕灯:待机呼吸绿;EVA 真停进维护间除尘区(世界
-        // (-7.23,12.48) 1.4m 内,creatures.js 双向路点)时转入工
+        // (0,14.45) 1.4m 内,creatures.js 双向路点)时转入工
         // 作态 —— 青白快闪,表示气幕/抽尘正在运行
         var busy = false;
         var evObj = MARS.creatures && MARS.creatures.eva;
         if (evObj) {
-          var bdx = evObj.position.x + 7.23, bdz = evObj.position.z - 12.48;
+          var bdx = evObj.position.x - 0, bdz = evObj.position.z - 14.45;
           busy = (bdx * bdx + bdz * bdz) < 1.96;
         }
         if (busy) {

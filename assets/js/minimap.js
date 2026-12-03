@@ -189,10 +189,10 @@
       var shp = P(-19.7, -27.8);
       g.fillStyle = '#ff8a7a';
       g.beginPath(); g.arc(shp[0], shp[1], 3, 0, Math.PI * 2); g.fill();
-      var srp = P(-6.65, 11.52);
+      var srp = P(0, 13.3);
       g.fillStyle = '#8ff0a4'; g.fillRect(srp[0] - 2.4, srp[1] - 2, 4.8, 4);
-      // 维护间连通:后侧短颈直连枢纽主区 + 前侧气阀舱伸向舱外(图上也要连通)
-      var lk1 = P(-5.2, 9.01), lk2 = P(-6.65, 11.52), lk3 = P(-8.88, 15.38);
+      // 维护间连通:后侧短颈直连枢纽主区 + 前侧气阀舱伸向舱外(图上也要连通;现址主区南侧正中,连线沿 x=0 正南轴)
+      var lk1 = P(0, 10.4), lk2 = P(0, 13.3), lk3 = P(0, 17.75);
       g.strokeStyle = '#8ff0a4'; g.lineWidth = 1.4;
       g.beginPath(); g.moveTo(lk1[0], lk1[1]); g.lineTo(lk2[0], lk2[1]); g.lineTo(lk3[0], lk3[1]); g.stroke();
       // 星舰主着陆场(西北,-52,50)+ 捕获塔 / 备用着陆场(东北,31,67,同在北侧发射区)
@@ -230,7 +230,7 @@
       g.strokeStyle = '#6e5a4acc'; g.lineWidth = 1.4;
       g.setLineDash([2, 2]);
       g.beginPath();
-      var p0 = P(-10.4, 18.0), p1 = P(0, 23);
+      var p0 = P(0, 20.8), p1 = P(-5, 24);
       g.moveTo(p0[0], p0[1]); g.lineTo(p1[0], p1[1]);
       g.stroke();
       var q1 = P(-19, 27), q2 = P(-24, 25);
@@ -261,7 +261,7 @@
         g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.stroke();
       });
       // 【拆除 2026-12-03】南侧旧主气闸已拆除,小地图不再绘制气闸
-      // 筒;枢纽对外唯一出口是上方维护间 + 气阀舱的绿色连通线。
+      // 筒;枢纽对外唯一出口是正南维护间 + 气阀舱的绿色连通线。
       g.lineCap = 'butt';
 
       /* ---- 可切换图层:电网(⚡)/ 管网(💧)----
