@@ -467,7 +467,16 @@ body.cinema-on .layerBtn { opacity: 0 !important; pointer-events: none; }
   font-size: 12px; color: #b8a794; background: #0a0f14cc;
   border: 1px solid #2a4a5a; border-radius: 3px; padding: 8px 14px;
   max-width: 82%; text-align: center;
+  transition: opacity .8s; pointer-events: none;
 }
+.cinema-note.fade { opacity: 0; }
+/* 全屏时放映层铺满本地屏幕,iframe 随层一起拉满 */
+.cinema-layer:fullscreen { background: #000; }
+.cinema-layer:fullscreen .cinema-frame { padding: 0; }
+.cinema-layer:fullscreen .cinema-frame iframe { border: none; }
+.cinema-layer:-webkit-full-screen { background: #000; }
+.cinema-layer:-webkit-full-screen .cinema-frame { padding: 0; }
+.cinema-layer:-webkit-full-screen .cinema-frame iframe { border: none; }
 body.cinema-on #minimap { opacity: 0 !important; pointer-events: none; }
 
 /* ---------------- 基地导览卡 ---------------- */

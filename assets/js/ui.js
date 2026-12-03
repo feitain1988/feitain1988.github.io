@@ -304,18 +304,29 @@
         } else if (btn.hasAttribute('data-fnos-save')) {
           ui._saveFnos(btn.closest('.cinema-config'));
         } else if (btn.hasAttribute('data-fnos-play')) {
-          var url = (localStorage.getItem('fnosVideoUrl') || '').trim();
+          var cfgP = btn.closest('.cinema-config');
+          var inpP = cfgP ? cfgP.querySelector('input') : null;
+          /* 输入框里有内容(哪怕还没点保存)就直接用它并顺手存下 */
+          var typed = inpP ? (inpP.value || '').trim() : '';
+          var url = typed || (localStorage.getItem('fnosVideoUrl') || '').trim();
           if (!url) {
             ui.showTip('⚠ 请先填写你的飞牛影视地址', 3000);
-            var input = btn.closest('.cinema-config').querySelector('input');
-            if (input) input.focus();
+            if (cfgP) cfgP.classList.add('open');   // 配置区默认折叠:先展开再聚焦,不然用户看不见输入框
+            if (inpP) inpP.focus();
           } else {
-            ui.openCinema(url);
+            if (typed) ui._saveFnos(cfgP);
+            ui.openCinema(ui._normFnosUrl(url));
           }
         } else if (btn.hasAttribute('data-fnos-open')) {
-          var url2 = (localStorage.getItem('fnosVideoUrl') || '').trim();
-          if (url2) window.open(url2, '_blank', 'noopener');
-          else ui.showTip('⚠ 请先填写你的飞牛影视地址', 3000);
+          var cfgO = btn.closest('.cinema-config');
+          var inpO = cfgO ? cfgO.querySelector('input') : null;
+          var url2 = ((inpO && (inpO.value || '').trim()) || (localStorage.getItem('fnosVideoUrl') || '').trim());
+          if (url2) window.open(ui._normFnosUrl(url2), '_blank', 'noopener');
+          else {
+            ui.showTip('⚠ 请先填写你的飞牛影视地址', 3000);
+            if (cfgO) cfgO.classList.add('open');
+            if (inpO) inpO.focus();
+          }
         } else if (btn.hasAttribute('data-fnos-setup')) {
           var cfg = btn.closest('.cinema-config');
           if (cfg) {
@@ -329,9 +340,15 @@
       /* 表单 */
       var form = clone.querySelector('form.mailbox');
       if (form) ui._bindMailto(form);
-      /* 影院输入框回填 */
+      /* 影院输入框回填;还没配过地址时直接展开配置区,省一次点击 */
       var fnosInput = clone.querySelector('.cinema-config input');
-      if (fnosInput) fnosInput.value = localStorage.getItem('fnosVideoUrl') || '';
+      if (fnosInput) {
+        fnosInput.value = localStorage.getItem('fnosVideoUrl') || '';
+        if (!fnosInput.value) {
+          var cfg0 = clone.querySelector('.cinema-config');
+          if (cfg0) cfg0.classList.add('open');
+        }
+      }
 
       ui.backdrop = backdrop;
       ui.activeStation = station;
@@ -389,11 +406,19 @@
       if (hint) hint.textContent = '「待配置」的书:打开 js/config.js,把对应书的 u 改成你的在线电子书链接(微信读书 / 京东读书 / GitHub 等)即可。';
     },
 
+    /* 地址规整:没写协议时默认补 https://(本站是 HTTPS,http 会被浏览器拦截) */
+    _normFnosUrl: function (url) {
+      url = (url || '').trim();
+      if (url && !/^[a-z][a-z0-9+.-]*:\/\//i.test(url)) url = 'https://' + url;
+      return url;
+    },
+
     /* ---------- 飞牛影视地址保存 ---------- */
     _saveFnos: function (cfg) {
       if (!cfg) return;
       var input = cfg.querySelector('input');
-      var url = (input.value || '').trim();
+      var url = this._normFnosUrl(input.value);
+      if (input) input.value = url;
       var status = cfg.querySelector('.cinema-status');
       try {
         if (url) localStorage.setItem('fnosVideoUrl', url);
@@ -422,6 +447,7 @@
       bar.innerHTML =
         '<span class="cinema-title">▶ MARS CINEMA · 正在放映</span>' +
         '<span class="cinema-actions">' +
+        '<button type="button" class="c-btn" data-x="fs">⛶ 全屏</button>' +
         '<button type="button" class="c-btn" data-x="open">新窗口打开 ↗</button>' +
         '<button type="button" class="c-btn" data-x="close">✕ 关闭放映</button>' +
         '</span>';
@@ -435,24 +461,68 @@
       frame.appendChild(iframe);
       var note = document.createElement('div');
       note.className = 'cinema-note';
-      note.textContent = '若迟迟没有画面:内网影视服务通常禁止被网页嵌入(防盗链),请点右上角「新窗口打开」直达。';
+      note.textContent = '若迟迟没有画面:飞牛影视若禁止被网页嵌入会黑屏,请点右上角「新窗口打开」直达;地址若是 http:// 也会被浏览器拦截,请改用 https://。';
       frame.appendChild(note);
       layer.appendChild(bar);
       layer.appendChild(frame);
       document.body.appendChild(layer);
+      /* 提示 8 秒后淡出,别挡住播放器自己的控制条 */
+      setTimeout(function () { note.classList.add('fade'); }, 8000);
 
       bar.addEventListener('click', function (e) {
         var b = e.target.closest('.c-btn');
         if (!b) return;
-        if (b.getAttribute('data-x') === 'open') window.open(url, '_blank', 'noopener');
+        var act = b.getAttribute('data-x');
+        if (act === 'open') window.open(url, '_blank', 'noopener');
+        else if (act === 'fs') ui._toggleCinemaFs(layer, b);
         else ui.closeCinema();
       });
+      /* 用 Esc 退出全屏时同步按钮文案;放映层移除后自清理监听 */
+      var fsBtn = bar.querySelector('[data-x="fs"]');
+      var onFsChange = function () {
+        if (!layer.isConnected) {
+          document.removeEventListener('fullscreenchange', onFsChange);
+          document.removeEventListener('webkitfullscreenchange', onFsChange);
+          return;
+        }
+        var inFs = !!(document.fullscreenElement || document.webkitFullscreenElement);
+        if (fsBtn) fsBtn.textContent = inFs ? '⛶ 退出全屏' : '⛶ 全屏';
+      };
+      document.addEventListener('fullscreenchange', onFsChange);
+      document.addEventListener('webkitfullscreenchange', onFsChange);
       ui.cinemaLayer = layer;
+    },
+
+    /* 放映层全屏切换:整层(含 iframe)进 Fullscreen,飞牛播放器随之铺满本地屏幕 */
+    _toggleCinemaFs: function (layer, btn) {
+      /* 按钮文案只由 openCinema 里的 fullscreenchange 监听同步:
+         这里不乐观更新 —— 请求被浏览器拒绝(如不支持元素全屏)时
+         画面没变,文案也不能先变 */
+      var doc = document;
+      var fsEl = doc.fullscreenElement || doc.webkitFullscreenElement;
+      if (fsEl) {
+        if (doc.exitFullscreen) doc.exitFullscreen();
+        else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
+        return;
+      }
+      var req = layer.requestFullscreen || layer.webkitRequestFullscreen;
+      if (req) {
+        try {
+          var p = req.call(layer);
+          if (p && p.catch) p.catch(function () {});
+        } catch (e) {}
+      }
     },
 
     closeCinema: function () {
       var ui = this;
       if (!ui.cinemaLayer) return;
+      /* 还在全屏里就先退出,免得留下一个空的全屏黑页 */
+      var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fsEl === ui.cinemaLayer) {
+        if (document.exitFullscreen) document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      }
       var l = ui.cinemaLayer;
       l.classList.remove('on');
       setTimeout(function () { l.remove(); }, 300);
