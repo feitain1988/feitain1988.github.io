@@ -164,6 +164,12 @@
             }
             /* 空间站轨道亮点:点它直达特写(显示站体图像)+ 开卡片看真实轨道数据 */
             if (d.station === 'depot' && d.orbitPoint && MARS.goTo) MARS.goTo('depot');
+            /* 枢纽主控台(信息屏):不走内容卡片,直接打开 Mission
+               Control 全屏仪表盘(mission.js) */
+            if (d.station === 'mission') {
+              if (MARS.openMissionControl) MARS.openMissionControl();
+              return;
+            }
             ui.openCard(d.station, d);
           }
         }
@@ -466,8 +472,17 @@
       layer.appendChild(bar);
       layer.appendChild(frame);
       document.body.appendChild(layer);
-      /* 提示 8 秒后淡出,别挡住播放器自己的控制条 */
-      setTimeout(function () { note.classList.add('fade'); }, 8000);
+      /* 提示只短暂出现:飞牛界面一加载出来就淡出移除;万一加载慢,
+         最迟 5 秒后也自动淡出并彻底移除,不再一直挂在画面下方 */
+      var noteGone = false;
+      var dismissNote = function () {
+        if (noteGone) return;
+        noteGone = true;
+        note.classList.add('fade');
+        setTimeout(function () { if (note.parentNode) note.parentNode.removeChild(note); }, 900);
+      };
+      iframe.addEventListener('load', function () { setTimeout(dismissNote, 1500); });
+      setTimeout(dismissNote, 5000);
 
       bar.addEventListener('click', function (e) {
         var b = e.target.closest('.c-btn');

@@ -1,12 +1,12 @@
 /* ============================================================
  * 火星基地 · dome.js
  * MAYFLOWER —— 人类第一个外星定居点(多穹顶集群):
- *   · 主枢纽穹顶 hub(0,0)R11  —— 全息台/地球树/环凳/信息屏(南侧旧气闸已拆除,唯一出口经宇航服维护间气阀)
- *   · 居住穹顶 hab(-19.5,13.5)R8.5 —— 由 living.js 填充
- *   · 图书穹顶 lib(25,10)R7   —— 由 library.js 填充
- *   · 影院穹顶 cin(0,-36)R8.5 —— 由 cinema.js 填充(南移 9m 让餐厅廊)
- *   · 温室穹顶 green(22,-27)R7.5 —— 由 greenhouse.js 填充(种植区)
- *   · 餐厅穹顶 dine(-10.5,-19.5)R7.5 —— 由 dining.js 填充(火星食堂)
+ *   · 主枢纽 hub(0,0)R11  —— 全息台/地球树/环凳/信息屏(南侧旧气闸已拆除,唯一出口经宇航服维护间气阀)
+ *   · 居住 hab(-19.5,13.5)R8.5 —— 由 living.js 填充
+ *   · 图书 lib(25,10)R7   —— 由 library.js 填充
+ *   · 影院 cin(0,-36)R8.5 —— 由 cinema.js 填充(南移 9m 让餐厅廊)
+ *   · 温室 green(22,-27)R7.5 —— 由 greenhouse.js 填充(种植区)
+ *   · 餐厅 dine(-10.5,-19.5)R7.5 —— 由 dining.js 填充(火星食堂)
  *   · 运动馆 gym(-29.8,-8.5)R8.5 —— 由 gym.js 填充(低重力运动馆,枢纽直达拱廊)
  *   · 实验室 lab(28,-8)R6.5 —— 由 lab.js 填充(工作区:样本分析/无尘室/冷藏库,
  *     与温室、图书馆直连拱廊 + 枢纽放射支廊;另有居住→维修车间气密连廊)
@@ -47,7 +47,7 @@
     { ax: 24.12, az: -20.27, bx: 26.18, bz: -13.77 }, // green → lab(工作区高频直连:温室—实验室)
     { ax: 26.08, az: 3.54, bx: 27.01, bz: -2.03 },    // lib → lab(短直连)
     { ax: -27.01, az: 9.11, bx: -39.5, bz: -1.9 },    // hab → workshop(维修车间气密连廊)【门对位修复 2026-12-03:B 端原落在车间东墙实墙段(局部 z 3.72),与墙上门口(局部 z≈0.1)错位交叉;改到 (-39.5,-1.9)=车间局部 (6.5, 0.1),正对门口】
-    { ax: -15.73, az: -24.23, bx: -16.96, bz: -25.34 } // dine → 辐射避难所(短颈对接:避难所已移至贴餐厅穹顶,入口塔与廊口密封直达,太阳风暴时不出室外即可进入)
+    { ax: -15.73, az: -24.23, bx: -16.96, bz: -25.34 } // dine → 辐射避难所(短颈对接:避难所已移至贴餐厅,入口塔与廊口密封直达,太阳风暴时不出室外即可进入)
   ];
 
   MARS.buildDome = function (scene) {
@@ -422,6 +422,10 @@
         scr.position.set(px, F + 2.9, pz);
         scr.lookAt(0, F + 2.9, 0);
         hubInterior.add(scr);
+        /* 枢纽主控台:点任意一块信息屏 → 打开 Mission Control 全屏仪表盘
+           (mission.js 的 MARS.openMissionControl;ui.js 对 station
+           'mission' 做拦截,不走内容卡片) */
+        tag(scr, 'mission', '基地主控台 · Mission Control');
         screenTexes.push({ ctx: cv.getContext('2d'), tex: tex });
       });
       dome.screens = screenTexes;
@@ -748,7 +752,7 @@
         { x: 25.2, z: -5.2, r: 1.7, h: 1.1 }, { x: 30.8, z: -10.8, r: 1.7, h: 1.1 },
         { x: 28, z: -12.6, r: 1.6, h: 2.2 }, { x: 24.6, z: -11.4, r: 1.4, h: 2.4 },
         { x: -46, z: -2, r: 5.4, h: 4.2 },    /* 维修车间机库 */
-        { x: -19.7, z: -27.8, r: 2.6, h: 1.6 },   /* 辐射避难所土埂(避难所贴餐厅穹顶、短颈廊直达;碰撞只算土埂,入口塔留给走廊通行) */
+        { x: -19.7, z: -27.8, r: 2.6, h: 1.6 },   /* 辐射避难所土埂(避难所贴餐厅、短颈廊直达;碰撞只算土埂,入口塔留给走廊通行) */
         /* 宇航服维护间(现址:枢纽南侧正中壳边,正南轴线 x=0,中心
          * (0,13.3),局部 +z 朝舱外正南):中央通道(直达门→除尘区→
          * 气阀舱)留空可达,两侧服架/保养台/墙体/气阀舱壁用小圈封锁;
@@ -813,7 +817,7 @@
         if (cc.dog) actors.push({ p: cc.dog.position, k: 'pet' });
         if (cc.eva) actors.push({ p: cc.eva.position, k: 'person' });
         if (cc.a3) actors.push({ p: cc.a3.position, k: 'person' });   // 指挥官换班后会走动,必须能感应开门
-        if (cc.a2) actors.push({ p: cc.a2.position, k: 'person' });   // 女队员平时只在图书穹顶活动;被附身驾驶时也要能感应开门
+        if (cc.a2) actors.push({ p: cc.a2.position, k: 'person' });   // 女队员平时只在图书活动;被附身驾驶时也要能感应开门
         if (cc.server) actors.push({ p: cc.server.position, k: 'robot' });
         if (cc.chef) actors.push({ p: cc.chef.position, k: 'robot' });
       }

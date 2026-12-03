@@ -1,6 +1,6 @@
 /* ============================================================
  * 火星基地 · dining.js
- * 餐厅穹顶 dine(-10.5,-19.5)R7.5 —— 火星食堂(室内布局与温室镜像):
+ * 餐厅 dine(-10.5,-19.5)R7.5 —— 火星食堂(室内布局与温室镜像):
  *   · 4 张圆餐桌(餐椅 / 餐盘 / 杯子 / 餐具 / 吊灯)
  *   · 出餐台(保温灯 + 餐罩 + 蒸汽)+ 后厨操作台(灶台/冰箱/置物架)
  *   · 门口菜单牌(今日菜单,随 Sol 更新)+ 饮水站 + 吊牌
@@ -11,7 +11,7 @@
   'use strict';
   var MARS = (window.MARS = window.MARS || {});
 
-  var DX = -10.5, DZ = -19.5;           // 餐厅穹顶中心(与 dome.js DOMES 一致)
+  var DX = -10.5, DZ = -19.5;           // 餐厅中心(与 dome.js DOMES 一致)
   var ENTER = { dx: 3.64, dz: 6.77 };               // 门口相对中心(朝枢纽)
   var GYAW = Math.atan2(ENTER.dx, ENTER.dz);        // 局部 +z → 门口
 
@@ -44,7 +44,7 @@
 
     function tag(obj) {
       obj.userData.station = 'dining';
-      obj.userData.label = '餐厅穹顶 · 火星食堂 🍽️';
+      obj.userData.label = '餐厅 · 火星食堂 🍽️';
       return obj;
     }
     function box(mat, x, y, z, w, h, d, cast) {
@@ -314,7 +314,7 @@
       g.strokeStyle = '#ffd98a'; g.lineWidth = 3; g.strokeRect(3, 3, 314, 50);
       g.fillStyle = '#ffd98a'; g.font = 'bold 26px Consolas,monospace';
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText('DINING · 餐厅穹顶', 160, 30);
+      g.fillText('DINING · 餐厅', 160, 30);
       var tex = new THREE.CanvasTexture(c);
       tex.magFilter = THREE.NearestFilter;
       tex.colorSpace = THREE.SRGBColorSpace;

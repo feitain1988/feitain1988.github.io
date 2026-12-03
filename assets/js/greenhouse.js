@@ -1,6 +1,6 @@
 /* ============================================================
  * 火星基地 · greenhouse.js
- * 温室穹顶 green(22,-27)R7.5 —— 基地的粮仓(种植区):
+ * 温室 green(22,-27)R7.5 —— 基地的粮仓(种植区):
  *   · 4 条土豆田(土垄床 / 水培托盘床交替 + 品种灯 + 喷淋管);
  *     植株由 MARS.botany 按真实结构组装:分株分叶(茎/复叶/叶脉
  *     PBR 叶面)、阶段错开(幼苗/生长/开花带花/结果带块茎)
@@ -13,7 +13,7 @@
   'use strict';
   var MARS = (window.MARS = window.MARS || {});
 
-  var GX = 22, GZ = -27;            // 温室穹顶中心(与 dome.js DOMES 一致)
+  var GX = 22, GZ = -27;            // 温室中心(与 dome.js DOMES 一致)
   var ENTER_AZ = 129.2 * Math.PI / 180;             // 门口世界方位角(朝枢纽,弧度)
   var GYAW = Math.atan2(Math.cos(ENTER_AZ), Math.sin(ENTER_AZ));  // 局部 +z → 门口
 
@@ -43,7 +43,7 @@
 
     function tag(obj) {
       obj.userData.station = 'greenhouse';
-      obj.userData.label = '温室穹顶 · 种植区 🌱';
+      obj.userData.label = '温室 · 种植区 🌱';
       return obj;
     }
     function box(mat, x, y, z, w, h, d, cast) {
@@ -428,7 +428,7 @@
       g.strokeStyle = '#8ff0a4'; g.lineWidth = 3; g.strokeRect(3, 3, 314, 50);
       g.fillStyle = '#8ff0a4'; g.font = 'bold 26px Consolas,monospace';
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText('GREENHOUSE · 种植穹顶', 160, 30);
+      g.fillText('GREENHOUSE · 温室', 160, 30);
       var tex = new THREE.CanvasTexture(c);
       tex.magFilter = THREE.NearestFilter;
       tex.colorSpace = THREE.SRGBColorSpace;

@@ -161,7 +161,7 @@
       x.fillText('续航 887 km', 168, 80);
       x.fillStyle = '#6cff9e'; x.font = 'bold 15px Arial'; x.fillText('READY', 168, 108);
       x.fillStyle = '#7fa8ba'; x.font = '11px Arial';
-      x.fillText('目的地:餐厅穹顶', 168, 128);
+      x.fillText('目的地:餐厅', 168, 128);
       x.fillText('货斗:补给 ×3', 168, 146);
       x.fillStyle = '#ffd98a'; x.font = 'bold 12px Arial'; x.fillText('MARS NAV · 杰泽罗', 12, 22);
     })();

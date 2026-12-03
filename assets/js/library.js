@@ -1,6 +1,6 @@
 /* ============================================================
  * 火星基地 · library.js
- * 图书穹顶 lib(25,10)R7:
+ * 图书 lib(25,10)R7:
  *   五排书架沿东侧弧排列(局部 +z 面向读者)
  *   每层书带可点击 → 弹出该架书目卡片 → 电子书直跳
  *   中央阅读角:圆桌 + 扶手椅 ×2 + 落地灯(暖光)
@@ -9,7 +9,7 @@
   'use strict';
   var MARS = (window.MARS = window.MARS || {});
 
-  var LX = 25, LZ = 10;   // 图书穹顶中心
+  var LX = 25, LZ = 10;   // 图书中心
 
   MARS.buildLibrary = function (scene) {
     var T = MARS.tex;

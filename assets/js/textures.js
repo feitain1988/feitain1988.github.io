@@ -892,7 +892,7 @@
   T.rock = photoTex('assets/img/rock.jpg', T.rock, { mirror: true });
   /* 远景火星球:真实半球镶嵌图,覆盖程序版。
    * 注意:这张 PIA00407 是「圆盘照片」(黑底上的半球正射视图),
-   * 只能贴平面(居住穹顶的海报就是这么用的);直接贴到球面上,
+   * 只能贴平面(居住的海报就是这么用的);直接贴到球面上,
    * 照片四角的黑色太空会被裹上球面 —— 全息台那颗火星的黑斑
    * 就是这么来的。贴球面必须用等距圆柱(2:1)全图,见 marsGlobe。 */
   T.marsBall = photoTex('assets/img/marsball.jpg', T.marsBall, {});
