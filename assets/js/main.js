@@ -682,7 +682,7 @@
     var ENT_DEF = {
       astro1:   { obj: 'a1',     name: '基地女孩',            eye: 1.02, fwd: 0.26, flip: true,  move: true,  head: function () { return creatures.a1.userData.head; } },
       astro2:   { obj: 'a2',     name: '女队员 · 图书管理员', eye: 1.42, fwd: 0.24, flip: true,  move: true,  head: function () { return creatures.a2.userData.head; } },
-      astro3:   { obj: 'a3',     name: '指令长',              eye: 1.52, fwd: 0.24, flip: true,  move: true,  head: function () { return creatures.a3.userData.head; } },
+      astro3:   { obj: 'a3',     name: '指挥官',              eye: 1.52, fwd: 0.24, flip: true,  move: true,  head: function () { return creatures.a3.userData.head; } },
       humanoid: { obj: 'aria',   name: 'ARIA · 人形助手',     eye: 1.50, fwd: 0.24, flip: false, move: true,  head: function () { return creatures.ariaHead; } },
       robot:    { obj: 'robot',  name: 'BOOPER · 家政机器人', eye: 0.74, fwd: 0.26, flip: false, move: true,  head: function () { return creatures.robotHead; } },
       dog:      { obj: 'dog',    name: '火星狗',              eye: 0.55, fwd: 0.34, flip: true,  move: true,  head: function () { return creatures.dogHead; } },
@@ -691,7 +691,7 @@
       chef:     { obj: 'chef',   name: '阿铁 · 厨师机器人',   eye: 0.84, fwd: 0.26, flip: false, move: true,  head: function () { return creatures.chefHead; } },
       server:   { obj: 'server', name: '小跑 · 送餐机器人',   eye: 1.08, fwd: 0.26, flip: false, move: true,  head: function () { return creatures.serverHead; } }
     };
-    var possess = { on: false, station: null, def: null, obj: null, yawOff: 0, pitch: -0.02, lastStation: null };
+    var possess = { on: false, station: null, def: null, obj: null, yawOff: 0, lookYaw: null, pitch: -0.02, lastStation: null };
     MARS.possessDrive = { x: 0, z: 0 };
     MARS.possessKey = null;
     var possessName = document.getElementById('possessName');
@@ -718,6 +718,7 @@
       possess.def = def;
       possess.obj = obj;
       possess.yawOff = 0;
+      possess.lookYaw = obj.rotation.y + (def.flip ? 0 : Math.PI);   // 相机朝向独立初始化(与实体朝向解耦,见 updatePossess)
       possess.pitch = -0.02;
       possess.lastStation = station;
       MARS.possessKey = def.obj;
@@ -732,6 +733,7 @@
       if (!possess.on) return;
       var def = possess.def, obj = possess.obj;
       possess.on = false;
+      possess.lookYaw = null;
       MARS.possessKey = null;
       MARS.possessDrive.x = 0; MARS.possessDrive.z = 0;
       if (creatures.possessExit) creatures.possessExit(def.obj);
@@ -767,8 +769,17 @@
       if (fpv.keys['KeyD'] || fpv.keys['ArrowRight']) r++;
       if (fpv.keys['KeyA'] || fpv.keys['ArrowLeft']) r--;
       if (fpv.joy && (fpv.joy.x || fpv.joy.y)) { f += -fpv.joy.y; r += fpv.joy.x; }
-      var baseYaw = obj.rotation.y + (def.flip ? 0 : Math.PI);
-      var lookYaw = baseYaw + possess.yawOff;
+      /* 【修「按 W 视角转圈」2026-12-03】相机偏航与实体朝向解耦:
+       * lookYaw 是附身期间独立维护的相机朝向(enterPossess 按实体
+       * 当前朝向初始化,之后只有拖动能改),不再每帧从 obj.rotation.y
+       * 反推。旧写法是闭环:possessStep 把实体朝驱动方向转 → 相机
+       * 跟着实体转 → 驱动方向又由相机算 → 实体再转……只要实体朝
+       * 向被状态机/碰撞/模型标定差半拍改写,闭环就正反馈成原地转
+       * 圈、W 不再是前进。现在实体只负责朝相机看的方向走,它的
+       * 转身不再反过来转相机,W 永远朝屏幕前方 */
+      var lookYaw = (possess.lookYaw !== null && possess.lookYaw !== undefined)
+        ? possess.lookYaw
+        : obj.rotation.y + (def.flip ? 0 : Math.PI) + possess.yawOff;
       var s = Math.sin(lookYaw), c = Math.cos(lookYaw);
       if (def.move) {
         var mx = -s * f + c * r, mz = -c * f - s * r;
@@ -805,7 +816,10 @@
     dom.addEventListener('pointermove', function (e) {
       if (!possess.on || !pDrag) return;
       var k = e.pointerType === 'touch' ? 0.0052 : 0.0038;
-      possess.yawOff -= (e.clientX - pX) * k;
+      if (possess.lookYaw === null || possess.lookYaw === undefined) {
+        possess.lookYaw = possess.obj.rotation.y + (possess.def.flip ? 0 : Math.PI) + possess.yawOff;
+      }
+      possess.lookYaw -= (e.clientX - pX) * k;   // 拖动改的是独立相机朝向,不再经实体中转
       possess.pitch = MARS.clamp(possess.pitch - (e.clientY - pY) * k * 0.92, -1.25, 1.25);
       pX = e.clientX; pY = e.clientY;
     });
@@ -951,12 +965,12 @@
     }, { passive: false });
     dom.addEventListener('touchend', function () { pinchDist = 0; });
 
-    /* ---------------- 开场运镜:着陆后镜头缓缓拉近指令长 ---------------- */
+    /* ---------------- 开场运镜:着陆后镜头缓缓拉近指挥官 ---------------- */
     var intro = null;
     var _introLook = new THREE.Vector3();
-    var INTRO_TO = new THREE.Vector3(4.6, 2.9, 9.0);   // 终点机位(hub 内,指令长东南侧)
+    var INTRO_TO = new THREE.Vector3(4.6, 2.9, 9.0);   // 终点机位(hub 内,指挥官东南侧)
     var _a3Head = new THREE.Vector3();
-    function a3HeadWorld(out) {                        // 动态取指令长头盔世界坐标(模型改尺寸也不怕)
+    function a3HeadWorld(out) {                        // 动态取指挥官头盔世界坐标(模型改尺寸也不怕)
       var a3 = creatures.a3;
       if (!a3 || !a3.userData.head) return out.set(0, 2.2, 0);
       a3.userData.head.getWorldPosition(out);
@@ -972,7 +986,7 @@
         toLook: a3HeadWorld(new THREE.Vector3())
       };
       document.body.classList.add('intro');   // 运镜期间 showTip 总闸保持关闭(见 ui.js)
-      MARS.ui.showTip('🧑‍🚀 指令长在中央枢纽向你招手 · 点击画面可跳过运镜', 6000);
+      MARS.ui.showTip('🧑‍🚀 指挥官在中央枢纽向你招手 · 点击画面可跳过运镜', 6000);
       return true;
     }
     function endIntro(jump) {
@@ -984,12 +998,12 @@
       syncControlFromCamera();
       intro = null;
       document.body.classList.remove('intro');   // 运镜结束,showTip 总闸打开(其后的操作提示正常弹)
-      /* 迎宾时刻:镜头已拉近到指令长面前(自然飞抵与点击跳过同路,
-       * 跳过也是瞬间切到迎宾特写)—— 指令长开口欢迎:预录语音由
+      /* 迎宾时刻:镜头已拉近到指挥官面前(自然飞抵与点击跳过同路,
+       * 跳过也是瞬间切到迎宾特写)—— 指挥官开口欢迎:预录语音由
        * sound.js 播放(只播一次、跟随环境声开关),头顶气泡同步
        * 显示同一句台词,时长盖住 5.8 s 语音 */
       if (MARS.sound && MARS.sound.playWelcome) MARS.sound.playWelcome();
-      if (MARS.ui && MARS.ui.sayLine) MARS.ui.sayLine('astro3', '👨‍🚀 指令长', '欢迎我尊贵的朋友们来到五月花号火星基地', 6600);
+      if (MARS.ui && MARS.ui.sayLine) MARS.ui.sayLine('astro3', '👨‍🚀 指挥官', '欢迎我尊贵的朋友们来到五月花号火星基地', 6600);
     }
     function updateIntro(dt) {
       intro.t += dt;
@@ -1428,7 +1442,7 @@
         } else if (spaceFlight) {
           updateSpaceFlight(dt);      // 太空上升/下降飞行:手动驱动相机沿曲线飞
         } else if (intro) {
-          updateIntro(dt);            // 开场运镜:手动控制相机缓缓飞向指令长
+          updateIntro(dt);            // 开场运镜:手动控制相机缓缓飞向指挥官
         } else {
           applyCamera();
         }

@@ -432,8 +432,18 @@
         var grad = g.createLinearGradient(0, 0, 0, H);
         grad.addColorStop(0, '#c97a4a'); grad.addColorStop(1, '#7a3a24');
         g.fillStyle = grad; g.fillRect(0, 0, W, H);
+        /* 太阳:圆盘 + 光芒线 —— 原来是 3 个纯色方块拼的十字,贴在
+         * 4.6m 屏上活像一块方补丁,已重画 */
         g.fillStyle = '#fff2c8';
-        g.fillRect(84, 14, 14, 14); g.fillRect(87, 11, 8, 20); g.fillRect(81, 17, 20, 8);
+        g.beginPath(); g.arc(91, 21, 6.5, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#fff2c8'; g.lineWidth = 1.1;
+        for (var ri = 0; ri < 8; ri++) {
+          var ra = ri * Math.PI / 4 + 0.4;
+          g.beginPath();
+          g.moveTo(91 + Math.cos(ra) * 8.6, 21 + Math.sin(ra) * 8.6);
+          g.lineTo(91 + Math.cos(ra) * 11.6, 21 + Math.sin(ra) * 11.6);
+          g.stroke();
+        }
         g.fillStyle = '#5a2e1c';
         g.beginPath(); g.moveTo(0, 54); g.lineTo(26, 40); g.lineTo(52, 52); g.lineTo(80, 38); g.lineTo(128, 50); g.lineTo(128, 72); g.lineTo(0, 72); g.fill();
         g.fillStyle = '#ffe9c0'; g.font = 'bold 10px monospace';
@@ -451,8 +461,20 @@
         g.fillText(line.slice(0, 15), 6, 32);
         g.fillText(line.slice(15, 30), 6, 42);
         g.fillText(line.slice(30, 45), 6, 52);
-        g.fillStyle = '#e8b47a'; g.fillRect(96, 26, 12, 12);
-        g.fillStyle = '#3d4a5c'; g.fillRect(94, 40, 16, 16);
+        /* 右侧画中画小窗:带框 + 天气实况图 + 数据条 —— 原来是两块
+         * 无内容的纯色大方块(12×12 / 16×16 虚拟单位 ≈ 0.43m /
+         * 0.58m),是屏幕上最像「补丁」的两块,已重画 */
+        g.fillStyle = '#0d141c'; g.fillRect(92, 24, 30, 30);
+        g.strokeStyle = '#8fd8f0'; g.lineWidth = 0.8; g.strokeRect(92, 24, 30, 30);
+        var pg = g.createLinearGradient(0, 26, 0, 44);
+        pg.addColorStop(0, '#c97a4a'); pg.addColorStop(1, '#7a3a24');
+        g.fillStyle = pg; g.fillRect(94, 26, 26, 18);
+        g.fillStyle = '#fff2c8';
+        g.beginPath(); g.arc(112, 32, 3, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#5a2e1c';
+        g.beginPath(); g.moveTo(94, 40); g.lineTo(102, 34); g.lineTo(110, 39); g.lineTo(120, 36); g.lineTo(120, 44); g.lineTo(94, 44); g.fill();
+        g.fillStyle = '#8ff0a4'; g.fillRect(94, 47, 18, 2);
+        g.fillStyle = '#e8b47a'; g.fillRect(94, 50.5, 12, 2);
         g.fillStyle = '#6cff9e'; g.fillRect(0, 62, W, 3);
       } else {
         /* 火卫一之夜 */
@@ -465,8 +487,20 @@
           g.fillRect(sx, sy, 0.35, 0.35);   // 高清画布下星点收细(原 1 单位 = 15px 方块)
         }
         g.globalAlpha = 1;
-        g.fillStyle = '#8a7a68'; g.fillRect(48, 20, 22, 22);
-        g.fillStyle = '#6e625a'; g.fillRect(52, 26, 5, 4); g.fillRect(61, 30, 4, 3);
+        /* 火卫一:不规则圆体 + 环形山 + 夜半球压暗 —— 原来是一块
+         * 22×22 的纯色大方块(≈0.79m)浮在夜空正中,是三个节目里
+         * 最大的一块「补丁」,已重画 */
+        g.fillStyle = '#8a7a68';
+        g.beginPath(); g.arc(59, 31, 11, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(52, 36, 7.5, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#6e625a';
+        g.beginPath(); g.arc(55, 27, 2.6, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(63, 34, 1.8, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(58, 38, 1.3, 0, Math.PI * 2); g.fill();
+        g.save();
+        g.beginPath(); g.arc(59, 31, 11, 0, Math.PI * 2); g.arc(52, 36, 7.5, 0, Math.PI * 2); g.clip();
+        g.fillStyle = 'rgba(10,13,24,.5)'; g.fillRect(62, 18, 20, 28);
+        g.restore();
         g.fillStyle = '#ffe9c0'; g.font = 'bold 9px monospace';
         g.fillText('PHOBOS RISE 21:14', 8, 62);
         g.fillStyle = '#8fd8f0'; g.font = '8px monospace';

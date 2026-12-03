@@ -8,9 +8,13 @@
  *     事件时全员下撤,独立生命支持 + 应急物资可撑 7 天;现贴餐厅
  *     穹顶西南侧,入口塔转向餐厅、以短颈气密走廊与餐厅直连 ——
  *     风暴时不用出室外、不用穿宇航服即可进入(土埂不被走廊压)
- *   · 宇航服维护间 (-5.6,19.8) —— 紧邻主气闸出口:进舱除尘淋浴
- *     (气幕 + 负压抽尘)、宇航服保养架、备用服存放,门口高氯酸盐
- *     粉尘警示牌
+ *   · 宇航服维护间 (-5.6,19.8) —— 卡在主气闸与舱外之间的必经站:
+ *     一条气密连廊把维护间门口与气闸栈桥西沿焊成一体,出/回舱
+ *     动线被强制编排成 —— 出舱:气闸 → 连廊 → 维护间(服检/取用
+ *     外勤服)→ 舱外;回舱:舱外 → 维护间(气幕除尘 + 负压抽尘、
+ *     脱服上架)→ 连廊 → 气闸 → 主区。EVA 巡逻路线双向都真的
+ *     停进维护间(creatures.js 路点),不再是栈桥旁的孤立小屋;
+ *     宇航服保养架、备用服存放,门口高氯酸盐粉尘警示牌
  * ============================================================ */
 (function () {
   'use strict';
@@ -249,7 +253,7 @@
       }
     })();
 
-    /* ============ 3. 宇航服维护间 (-5.6,19.8):主气闸栈桥西侧 ============ */
+    /* ============ 3. 宇航服维护间 (-5.6,19.8):气密连廊直连主气闸栈桥 ============ */
     (function buildSuitRoom() {
       var X = -5.6, Z = 19.8;
       var g = new THREE.Group();
@@ -336,6 +340,48 @@
       var wb = vox(MARS.matLambert(T.hazard), -2.2, 0.68, 2.6, 1.15, 0.5, 0.05, { castShadow: false });
       tag(wb, 'suitroom', LBL);
       g.add(wb);
+      /* —— 气密连廊:维护间门口 → 主气闸栈桥西沿(世界坐标,独立于
+       * 维护间旋转组)—— 此前维护间与气闸之间隔着约 2m 裸露地面,
+       * 看着像孤立小屋、动线也不成立;现在用一条带窗矮连廊把门口
+       * (-3.62,19.10)与栈桥西沿 (-1.45,19.62) 焊成一体:出气闸
+       * 横穿栈桥即进连廊、推门就是除尘间,回舱反之。连廊不登记
+       * 障碍(中线可通行),维护间的通行口径由 dome.js 障碍圈改
+       * 为「后部保养区封锁、前部除尘区可达」配合。 */
+      (function buildLink() {
+        var ax = -3.62, az = 19.10, bx = -1.45, bz = 19.62;
+        var dx = bx - ax, dz = bz - az;
+        var len = Math.hypot(dx, dz);
+        var yaw = Math.atan2(dx, dz);
+        var cx = (ax + bx) / 2, cz = (az + bz) / 2;
+        var link = new THREE.Group();
+        link.position.set(cx, MARS.terrainHeight(cx, cz), cz);
+        link.rotation.y = yaw;
+        group.add(link);
+        var floorL = vox(mPlate, 0, 0.02, 0, 1.9, 0.12, len + 0.7);
+        floorL.raycast = function () { };
+        link.add(floorL);
+        [-0.92, 0.92].forEach(function (ox) {
+          var wall = vox(mHull, ox, 0.14, 0, 0.14, 2.0, len + 0.3);
+          tag(wall, 'suitroom', LBL);
+          link.add(wall);
+          link.add(vox(MARS.matBasic(null, { color: 0x9fe0ff }), ox, 1.42, 0, 0.16, 0.3, len - 0.5, { castShadow: false }));   // 观察窗带
+        });
+        var roofL = vox(mMetalDark, 0, 2.14, 0, 2.1, 0.14, len + 0.5);
+        tag(roofL, 'suitroom', LBL);
+        link.add(roofL);
+        link.add(vox(MARS.matBasic(null, { color: 0x9fe0ff }), 0, 2.02, 0, 1.4, 0.06, 0.1, { castShadow: false }));   // 廊内灯带
+        // 栈桥端门框(与除尘门框呼应的一对立柱 + 状态灯)
+        [-0.85, 0.85].forEach(function (ox) {
+          link.add(vox(mMetal, ox, 0.14, len / 2 + 0.1, 0.12, 2.0, 0.12));
+        });
+        var lm2 = new THREE.MeshBasicMaterial({ color: 0x6cff9e });
+        var dot2 = new THREE.Mesh(MARS.sharedBox(), lm2);
+        dot2.scale.set(0.1, 0.1, 0.06);
+        dot2.position.set(0, 2.3, len / 2 + 0.1);
+        dot2.raycast = function () { };
+        link.add(dot2);
+        fac._dustLamps.push(lm2);
+      })();
     })();
 
     var ft = 0;
@@ -352,9 +398,22 @@
         fac._shelterBeaconMat.color.setHex(storm ? 0xff3524 : (((ft % 1.6) < 0.8) ? 0xff5545 : 0x5e1f18));
       }
       if (fac._dustLamps) {
-        // 除尘气幕待机呼吸灯(有人通过气闸时由 EVA 流程点亮不在此处理)
-        var on = (Math.sin(ft * 1.2) > -0.2);
-        fac._dustLamps.forEach(function (m) { m.color.setHex(on ? 0x6cff9e : 0x2a5e3a); });
+        // 除尘气幕灯:待机呼吸绿;EVA 真停进维护间除尘区(世界
+        // (-4.52,19.41) 1.4m 内,creatures.js 双向路点)时转入工
+        // 作态 —— 青白快闪,表示气幕/抽尘正在运行
+        var busy = false;
+        var evObj = MARS.creatures && MARS.creatures.eva;
+        if (evObj) {
+          var bdx = evObj.position.x + 4.52, bdz = evObj.position.z - 19.41;
+          busy = (bdx * bdx + bdz * bdz) < 1.96;
+        }
+        if (busy) {
+          var fast = (Math.sin(ft * 9) > 0) ? 0xcffaff : 0x37c8dc;
+          fac._dustLamps.forEach(function (m) { m.color.setHex(fast); });
+        } else {
+          var on = (Math.sin(ft * 1.2) > -0.2);
+          fac._dustLamps.forEach(function (m) { m.color.setHex(on ? 0x6cff9e : 0x2a5e3a); });
+        }
       }
     };
     return fac;

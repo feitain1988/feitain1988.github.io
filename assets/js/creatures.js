@@ -3,13 +3,13 @@
   * 基地居民(舱内常压环境 → 日常便装,不穿 EVA 服):
  *   女孩(1.19m)—— 坐在沙发上看 MARS TV 动画片(晃腿,偶尔举遥控器换台)
  *   女队员(1.61m)—— 在图书室书架前踱步、停下看书翻页
- *   指令长(成年男人,1.75m)—— 中央枢纽全息台旁挥臂迎客(开场运镜终点),重心转移/点头
+ *   指挥官(成年男人,1.75m)—— 中央枢纽全息台旁挥臂迎客(开场运镜终点),重心转移/点头
  *   火星狗   —— 金毛寻回犬;趴在地毯上摇尾巴/抬头/喘气,隔一阵起身绕客厅一圈再趴下
   *   BOOPER   —— 家政机器人,双履带底盘+托盘,端着土豆绕沙发区巡逻
   *   ARIA     —— 人形机器人助手,全息台讲解员(hub 内路径点巡逻:到点扫视+手势讲解,核心灯呼吸)
  *               (station: 'robot',点击开人物卡)
  * 【步态与轮式动力学(本轮)】所有步行者的步相一律由「实际位移」推进
- * (步长定标,脚步与地面同步、不滑步):EVA/指令长/ARIA 髋膝双枢轴
+ * (步长定标,脚步与地面同步、不滑步):EVA/指挥官/ARIA 髋膝双枢轴
  * 摆腿(摆动期屈膝)+ 双臂反摆 + 身体随步起伏/侧摆;EVA 带速度规划
  * (起步加速/到点刹车),穿气闸时高抬腿跨门槛(stepK)。轮式机器人
  * (BOOPER/小跑)速度带加速度收敛,轮毂转角 = 位移/轮径,转向侧倾、
@@ -169,7 +169,7 @@
           g.add(btn);
         });
       }
-      /* 指令长制服胸袋(左胸,配橙色肩章的制服细节) */
+      /* 指挥官制服胸袋(左胸,配橙色肩章的制服细节) */
       if (kind === 'man' && pose === 'wave') {
         var pocket = box(mTop, -0.105, TY + 0.36, -0.168, 0.085, 0.10, 0.018);
         pocket.rotation.x = 0.10;
@@ -307,7 +307,7 @@
       var chin = sph(mSkin, 0.027 * HB, 0, 0.026 * HB, -0.058 * HB);
       chin.scale.set(0.92, 0.72, 0.82);
       head.add(chin);
-      /* 指令长喉结(成年男性特征) */
+      /* 指挥官喉结(成年男性特征) */
       if (kind === 'man') {
         var adam = sph(mSkin, 0.011, 0, -0.055, -0.048);
         adam.scale.set(0.8, 1.0, 0.6); adam.castShadow = false;
@@ -558,7 +558,7 @@
       { x: -13.0, z: 13.3 },     // 绕开工作台
       { x: -12.5, z: 8.7 },     // 门:居住侧(新廊口)
       { x: -8.67, z: 6.00 },   // 门:枢纽侧
-      { x: 0, z: 3.5, pause: 4 },   // 枢纽南串门(在指令长旁边闻一闻)
+      { x: 0, z: 3.5, pause: 4 },   // 枢纽南串门(在指挥官旁边闻一闻)
       { x: -8.67, z: 6.00 },   // 门:回程
       { x: -12.51, z: 8.66 },    // 门:居住侧
       { x: -13.0, z: 13.3 },     // 绕开工作台(回程)
@@ -670,7 +670,7 @@
       creatures.robotEyes = [eyeL, eyeR];
       creatures.robotBeacon = beacon;
     })();
-    /* ---------- 指令长(成年男人):中央枢纽全息台旁挥臂迎客 ---------- */
+    /* ---------- 指挥官(成年男人):中央枢纽全息台旁挥臂迎客 ---------- */
     var a3 = astronaut('wave', 0xc98d63, 0x1a1210, 0x4a5666, 0x333a44, 'man');  // 深栗短发·深灰蓝制服(橙肩章)
     a3.position.set(2.3, F, 2.9);
     a3.rotation.y = Math.PI + 0.34;   // 模型面朝局部 -z,转体后面向南侧气闸/访客
@@ -1154,7 +1154,7 @@
     }
     tagAll(a1w, 'astro1', '👧 基地女孩 · 动画片铁粉');
     tagAll(a2, 'astro2', '👩 女队员 · 图书管理员');
-    tagAll(a3, 'astro3', '👨‍🚀 指令长 · 基地迎宾官');
+    tagAll(a3, 'astro3', '👨‍🚀 指挥官 · 基地迎宾官');
     tagAll(aria, 'humanoid', '🤖 ARIA · 人形助手');
     tagAll(dog, 'dog', '🐕 火星狗 · 基地士气官');
     tagAll(eva, 'eva', '🧑‍🚀 EVA 出舱宇航员 · 全域巡逻外勤');
@@ -1170,7 +1170,7 @@
     MARS.entityBodies = [
       { p: a1w.position, r: 0.24 },     // 基地女孩(小孩体型)
       { p: a2.position, r: 0.30 },      // 女队员
-      { p: a3.position, r: 0.30 },      // 指令长
+      { p: a3.position, r: 0.30 },      // 指挥官
       { p: aria.position, r: 0.30 },    // ARIA
       { p: eva.position, r: 0.32 },     // EVA(带 PLSS 背包)
       { p: dog.position, r: 0.30 },     // 火星狗
@@ -1191,6 +1191,14 @@
       return true;
     };
     creatures.possessExit = function (key) {
+      if (key === 'a1' && creatures._g1) {
+        /* 女孩:此前 possessExit 唯独漏了 a1,归队只能靠 update 里
+         * 单帧的 exitKey 边沿在 gateA1 打开时被接住;现同步置
+         * return(与 a2/阿铁同例),退出交接不再依赖边沿时序 */
+        var G1x = creatures._g1;
+        if (G1x.mode === 'drive' || G1x.mode === 'stand') G1x.mode = 'return';
+        G1x.stuckT = 0;
+      }
       if (key === 'a2' && creatures._w2) {
         var W2x = creatures._w2;
         W2x.returning = true; W2x.retQueue = null;
@@ -1368,9 +1376,22 @@
       } else if (G1.mode === 'return') {
         if (POSK === 'a1') { G1.mode = 'stand'; G1.moving = false; g1WalkPose(); }   // 归队途中被重新附身:立即停下听令
         else if (shiftWalk(G1, a1w, A1_STAND.x, A1_STAND.z, 0.95, MARS.BODY_R.person, 'person', true)) {
-          G1.mode = 'tosit'; G1.tt = 0; G1.moving = false;
+          G1.mode = 'tosit'; G1.tt = 0; G1.moving = false; G1.stuckT = 0;
         }
-        if (G1.mode === 'return') g1WalkPose();
+        if (G1.mode === 'return') {
+          /* 防卡死看门狗(修「退出女孩视角后卡住」):归队被家具/
+           * 宠物/机器人彻底堵住、shiftWalk 连续 3s 无实际位移时,
+           * 若离站位已 <2.4m 就直接进 tosit(坐下插值无碰撞、距离
+           * 短),保证状态机必然收敛回 sit,不再原地踏步到天荒地
+           * 老;离得远则清零重试(长途归队经门洞的短暂受阻不误判) */
+          if (G1.moving) G1.stuckT = 0; else G1.stuckT = (G1.stuckT || 0) + dtc;
+          if (G1.stuckT > 3) {
+            if (Math.hypot(A1_STAND.x - a1w.position.x, A1_STAND.z - a1w.position.z) < 2.4) {
+              G1.mode = 'tosit'; G1.tt = 0; G1.moving = false; G1.stuckT = 0;
+            } else G1.stuckT = 0;
+          }
+          if (G1.mode === 'return') g1WalkPose();
+        }
       } else if (G1.mode === 'tosit') {
         G1.tt += dtc / 0.45;
         var k2 = Math.min(1, G1.tt);
@@ -1455,10 +1476,30 @@
         }
         var _rqp = W2.retQueue[0];
         if (!_rqp || shiftWalk(W2, creatures.a2, _rqp.x, _rqp.z, 0.85, MARS.BODY_R.person, 'person', true)) {
-          W2.retQueue.shift();
+          W2.retQueue.shift(); W2.retStuck = 0;
           if (!W2.retQueue.length) {
             W2.returning = false; W2.retQueue = null;
             W2.off = W2.retOff; W2.wait = 1.2; W2.moving = false;
+          }
+        }
+        /* 防卡死看门狗:某个队列点被家具/实体堵死、连续 4s 无实际
+         * 位移时跳过该点;若是最后一个弧点且人已在 1.2m 内,按当
+         * 前实际角度收尾(off 对齐实际位置,不瞬移),状态机必然
+         * 退出 returning,不无限期卡在归队里 */
+        if (W2.retQueue && W2.retQueue.length) {
+          if (W2.moving) W2.retStuck = 0; else W2.retStuck = (W2.retStuck || 0) + dtc;
+          if (W2.retStuck > 4) {
+            W2.retStuck = 0;
+            var _rqh = W2.retQueue[0];
+            if (W2.retQueue.length === 1 && _rqh &&
+              Math.hypot(_rqh.x - creatures.a2.position.x, _rqh.z - creatures.a2.position.z) < 1.2) {
+              var _angF = Math.atan2(creatures.a2.position.z - 10, creatures.a2.position.x - 25);
+              W2.retOff = MARS.clamp(Math.atan2(Math.sin(_angF - libA), Math.cos(_angF - libA)), -0.11, 0.11);
+              W2.retQueue = null; W2.returning = false;
+              W2.off = W2.retOff; W2.wait = 1.2; W2.moving = false;
+            } else if (W2.retQueue.length > 1) {
+              W2.retQueue.shift();
+            }
           }
         }
         W2.amp += ((W2.moving ? 1 : 0) - W2.amp) * Math.min(1, dtc * 7);
@@ -1498,10 +1539,10 @@
       }
 
       if (gateShift) {
-      /* ---- 换班系统:指令长 ⇄ ARIA 轮换值守全息台 ----
+      /* ---- 换班系统:指挥官 ⇄ ARIA 轮换值守全息台 ----
        * 值班岗 = 迎宾位 (2.3,2.9),每班 60s。在岗者表演本职:
-       * 指令长挥手迎客 / ARIA 扫视讲解;离岗者各忙各的:ARIA 跨穹顶
-       * 巡逻(原有路线),指令长去居住穹顶串门、地球树旁休息。
+       * 指挥官挥手迎客 / ARIA 扫视讲解;离岗者各忙各的:ARIA 跨穹顶
+       * 巡逻(原有路线),指挥官去居住穹顶串门、地球树旁休息。
        * 换班流程:在岗者先退到让位点 (0.2,5.2),接班者穿门回岗,
        * 到岗即完成交接(提示条播报)。移动全走共用碰撞 moveActor,
        * 回岗路线经门点排队(doorQueue),不会直穿穹顶壁/家具。 */
@@ -1604,7 +1645,7 @@
         group.rotation.y = st.yaw;
       }
 
-      /* ---------- 指令长动画 ---------- */
+      /* ---------- 指挥官动画 ---------- */
       function cmdDutyAnim() {   // 在岗:平时正常站姿值守;迎宾触发时才挥一次手(触发逻辑在状态机前)
         var a3h = U3.head;
         a3h.rotation.y = Math.sin(t * 0.5 + 0.7) * 0.10;
@@ -1725,10 +1766,10 @@
             if (wd < bd) { bd = wd; best = wi; }
           }
           AR.i = best;
-          if (MARS.ui && MARS.ui.showTip) MARS.ui.showTip('🔄 换班完成:指令长接班值守全息台,ARIA 去巡逻啦', 5000);
+          if (MARS.ui && MARS.ui.showTip) MARS.ui.showTip('🔄 换班完成:指挥官接班值守全息台,ARIA 去巡逻啦', 5000);
         } else {
           CD.mode = 'stroll'; CD.wait = 0; CD.i = 0;
-          if (MARS.ui && MARS.ui.showTip) MARS.ui.showTip('🔄 换班完成:ARIA 接班值守全息台,指令长去休息啦', 5000);
+          if (MARS.ui && MARS.ui.showTip) MARS.ui.showTip('🔄 换班完成:ARIA 接班值守全息台,指挥官去休息啦', 5000);
         }
       }
 
@@ -1754,7 +1795,7 @@
        * 挥手不再按 t%10 周期无限重复。触发源(边沿+迟滞,离开后才重新布防):
        * ① 镜头从远处(>18m)拉近到全息台 12m 内 —— 开场运镜推近、
        *    环绕拉近、FPV 走近都算;② 任一居民/机器人从外面走进岗位
-       *    5.5m 内。只在指令长值班(mode==='duty')时触发,挥 3.2s 后
+       *    5.5m 内。只在指挥官值班(mode==='duty')时触发,挥 3.2s 后
        *    落手回站姿;附身期间不触发(操控者就是他本人) */
       if (CD.waveT > 0) CD.waveT = Math.max(0, CD.waveT - dtc);
       if (POSK !== 'a3' && CD.mode === 'duty' && CD.waveT <= 0) {
@@ -1774,7 +1815,7 @@
         else if (CD.armEnt) { CD.waveT = CD.waveDur; CD.armEnt = false; }
       }
 
-      /* ---------- 指令长状态机 ---------- */
+      /* ---------- 指挥官状态机 ---------- */
       if (exitKey === 'a3') {
         /* 退出附身交还:清掉串门暂停;串门路点对准最近一站再续行;
            值班回岗走穿门队列,不朝岗位直穿穹顶壁 */
@@ -2041,7 +2082,9 @@
        * 捕获塔/ISRU)→ 北侧横穿 → 备用着陆场 → 机智号展区 → 深空通信
        * 站 → 东侧南下(实验室/温室东侧)→ 制氧站 → 水区(回收/融冰/
        * 储水罐)→ 南带能源区(储能/变电/核电/太阳能)→ 西侧北上(维修
-       * 车间/居住穹顶西侧)→ 气闸回舱。全程走共用碰撞 moveActor;
+       * 车间/居住穹顶西侧)→ 维护间除尘脱服 → 气闸回舱;出舱镜像:
+       * 气闸 → 栈桥 → 气密连廊 → 维护间服检 → 舱外(维护间是气闸
+       * 与舱外之间的必经站,双向都停)。全程走共用碰撞 moveActor;
        * 路点与线段均按穹顶 R + 设施占地避让(线段最近点逐段验算),
        * 不穿穹顶/不穿墙。带 lock 的路点走气闸互锁顺序(enter:外门
        * 开→进舱→外门关→内门开→进枢纽;exit 镜像),门由
@@ -2089,12 +2132,21 @@
         { x: -24.0, z: 31.0, pause: 0 },     // 巡逻车北侧通过
         { x: -16.0, z: 28.0, pause: 0 },
         { x: -8.0, z: 24.0, pause: 0 },
-        { x: -6.0, z: 23.5, pause: 0 },      // 宇航服维护间北侧通过
+        { x: -6.5, z: 24.4, pause: 0 },      // 宇航服维护间北侧通过(贴北沿,避开维护间屋角)
+        { x: -1.0, z: 24.2, pause: 0 },      // 沿北沿东行
         { x: 0.9, z: 20.5, pause: 0 },       // 气闸前(避开邮箱)
+        { x: -1.7, z: 19.55, pause: 0 },     // 横穿栈桥 → 气密连廊
+        { x: -4.52, z: 19.41, pause: 5.0 },  // ★回舱先行进维护间:气幕除尘 + 抽尘脱服(除尘灯转工作态)
+        { x: -1.7, z: 19.55, pause: 0 },     // 经气密连廊回气闸栈桥
         { x: 0, z: 3.5, pause: 5.0, lock: 'enter' },  // 经气闸进舱 → 枢纽南
         { x: 0, z: 17.6, pause: 0, lock: 'exit' },    // 经气闸出舱 → 栈桥口
         { x: 0.9, z: 20.5, pause: 0 },
-        { x: -6.0, z: 23.5, pause: 0 },
+        { x: -1.7, z: 19.55, pause: 0 },     // 横穿栈桥 → 气密连廊
+        { x: -4.52, z: 19.41, pause: 4.5 },  // ★出舱先进维护间:服检 + 取用外勤装备(除尘灯转工作态)
+        { x: -1.7, z: 19.55, pause: 0 },     // 服检毕,经气密连廊回栈桥
+        { x: 0.9, z: 20.5, pause: 0 },
+        { x: -1.0, z: 24.2, pause: 0 },      // 北行:沿维护间北沿出发巡逻
+        { x: -6.5, z: 24.4, pause: 0 },
         { x: -16.0, z: 28.0, pause: 0 },
         { x: -24.0, z: 31.0, pause: 0 }      // 绕巡逻车北侧 → 回到出发点
       ];
@@ -2378,6 +2430,9 @@
           creatures.robotHead.rotation.y *= 0.9;             // 行进时头回正
           RB.bump += rmd * 14;                               // 颠簸相位由位移推进
           robot.position.y = F + 0.02 + Math.abs(Math.sin(RB.bump)) * 0.010 * Math.min(1, RB.vel / 0.35);
+          /* 防卡死看门狗:被家具/实体堵死、连续 4s 无实际位移就跳过本站续巡逻 */
+          if (rmd > 0.0001) RB.stuckT = 0; else RB.stuckT = (RB.stuckT || 0) + dtc;
+          if (RB.stuckT > 4) { RB.stuckT = 0; RB.wait = wp.pause; RB.at = RB.i; RB.i = (RB.i + 1) % WAY.length; }
         }
       }
       // 电子眼眨眼(共享 mesh 的 scale.y)
@@ -2410,6 +2465,12 @@
         }
         var cfMd = Math.hypot(chef.position.x - cfPx, chef.position.z - cfPz);
         CF.moving = cfMd > 0.0001;
+        /* 防卡死看门狗:归队被堵死、连续 4s 无实际位移就放弃归队,
+         * 原地恢复值守循环,不无限期卡在 returning 里 */
+        if (!cfHome && CF.returning) {
+          if (CF.moving) CF.stuckT = 0; else CF.stuckT = (CF.stuckT || 0) + dtc;
+          if (CF.stuckT > 4) { CF.returning = false; CF.stuckT = 0; }
+        }
         if (creatures.chefWheels) {
           var cfDyaw = Math.atan2(Math.sin(CF.yaw - CF.prevYaw), Math.cos(CF.yaw - CF.prevYaw));
           for (var cwi2 = 0; cwi2 < creatures.chefWheels.length; cwi2++) {
@@ -2591,6 +2652,9 @@
           server.rotation.z = SV.roll;
           server.rotation.x = SV.pitch;
           creatures.serverHead.rotation.y *= 0.9;
+          /* 防卡死看门狗:被餐桌/实体堵死、连续 4s 无实际位移就跳过本站续送餐 */
+          if (smd > 0.0001) SV.stuckT = 0; else SV.stuckT = (SV.stuckT || 0) + dtc;
+          if (SV.stuckT > 4) { SV.stuckT = 0; SV.wait = 0.5; SV.atKind = null; SV.i = (SV.i + 1) % SERVER_WAY.length; }
         }
       }
       server.position.y = F + (SV.moving ? Math.abs(Math.sin(SV.phase)) * 0.006 * Math.min(1, SV.vel / 0.35) : 0);

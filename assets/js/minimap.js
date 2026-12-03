@@ -191,6 +191,10 @@
       g.beginPath(); g.arc(shp[0], shp[1], 3, 0, Math.PI * 2); g.fill();
       var srp = P(-5.6, 19.8);
       g.fillStyle = '#8ff0a4'; g.fillRect(srp[0] - 2.4, srp[1] - 2, 4.8, 4);
+      // 气密连廊:维护间门口 → 气闸栈桥西沿(维护间是气闸必经站,图上也要连通)
+      var lk1 = P(-3.62, 19.10), lk2 = P(-1.45, 19.62);
+      g.strokeStyle = '#8ff0a4'; g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(lk1[0], lk1[1]); g.lineTo(lk2[0], lk2[1]); g.stroke();
       // 星舰主着陆场(西北,-52,50)+ 捕获塔 / 备用着陆场(东北,31,67,同在北侧发射区)
       // 坐标与 starship.js 的 MAIN/T1/BACK 一致(外移后新址);默认视野
       // (±40)下三者都在图外,经 PC 钳到边缘圈以小圈示意方位,不再整个
@@ -326,7 +330,7 @@
         g.strokeRect(rc[0] - 1.7, rc[1] - 1.7, 3.4, 3.4);
       }
       /* 居民点不在这里画 —— 移到 POI 层之后单独成层(见下方),
-         避免指令长圆点被同位置的 POI 蓝点盖住(#9 分层) */
+         避免指挥官圆点被同位置的 POI 蓝点盖住(#9 分层) */
       // lib:书架 ×5(东弧)+ 阅读角
       [-54, -27, 0, 27, 54].forEach(function (deg) {
         var a = deg * Math.PI / 180;
@@ -393,7 +397,7 @@
           return;
         }
         if (p.id === 'crew' && ui.hover !== i) {
-          /* 指令长 POI 与真人圆点同坐标:底层只画空心环,实心点交给居民层 */
+          /* 指挥官 POI 与真人圆点同坐标:底层只画空心环,实心点交给居民层 */
           g.beginPath(); g.arc(pt[0], pt[1], 3.4, 0, Math.PI * 2);
           g.strokeStyle = '#ffcf8a99'; g.lineWidth = 1; g.stroke();
           return;
@@ -422,7 +426,7 @@
           g.fillStyle = m[1]; g.fill();
           g.strokeStyle = '#0a1d26'; g.lineWidth = 0.7; g.stroke();
         });
-        if (CR2.a3) {   // 指令长:金色外环强调,压在 POI 环之上,一眼可辨
+        if (CR2.a3) {   // 指挥官:金色外环强调,压在 POI 环之上,一眼可辨
           var c3 = P(CR2.a3.position.x, CR2.a3.position.z);
           g.beginPath(); g.arc(c3[0], c3[1], 2.1, 0, Math.PI * 2);
           g.fillStyle = '#ffcf8a'; g.fill();

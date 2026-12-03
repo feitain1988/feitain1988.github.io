@@ -827,7 +827,13 @@
         { x: 28, z: -12.6, r: 1.6, h: 2.2 }, { x: 24.6, z: -11.4, r: 1.4, h: 2.4 },
         { x: -46, z: -2, r: 5.4, h: 4.2 },    /* 维修车间机库 */
         { x: -19.7, z: -27.8, r: 2.6, h: 1.6 },   /* 辐射避难所土埂(避难所贴餐厅穹顶、短颈廊直达;碰撞只算土埂,入口塔留给走廊通行) */
-        { x: -5.6, z: 19.8, r: 2.9, h: 2.8 }, /* 宇航服维护间(主气闸栈桥西侧) */
+        /* 宇航服维护间:原整圆 r2.9 罩住全屋,连门口都走不到 —— 改为
+         * 后部保养区(服架/保养台/后墙)一圈封锁 + 两侧墙各一圈,前部
+         * 除尘区(门口/气幕/格栅,世界 ≈(-4.5,19.4))留空可达:人经气
+         * 密连廊(facilities.js)从栈桥过来能真正站进除尘间 */
+        { x: -6.9, z: 19.9, r: 1.55, h: 2.8 },   /* 维护间·后部保养区 */
+        { x: -4.7, z: 22.3, r: 0.9, h: 2.8 },    /* 维护间·北侧墙 */
+        { x: -6.6, z: 17.6, r: 0.9, h: 2.8 },    /* 维护间·南侧墙 */
         /* 星舰体系(starship.js):主着陆场全栈+捕获塔 / 备用场助推器+塔 / ISRU 工厂+罐区 */
         { x: -52, z: 50, r: 3.6, h: 26 }, { x: -43.5, z: 47, r: 1.7, h: 30 },
         { x: 38, z: -38, r: 3.4, h: 16 }, { x: 30.5, z: -35, r: 1.5, h: 15 },
@@ -874,7 +880,7 @@
         if (cc.robot) actors.push({ p: cc.robot.position, k: 'robot' });
         if (cc.dog) actors.push({ p: cc.dog.position, k: 'pet' });
         if (cc.eva) actors.push({ p: cc.eva.position, k: 'person' });
-        if (cc.a3) actors.push({ p: cc.a3.position, k: 'person' });   // 指令长换班后会走动,必须能感应开门
+        if (cc.a3) actors.push({ p: cc.a3.position, k: 'person' });   // 指挥官换班后会走动,必须能感应开门
         if (cc.a2) actors.push({ p: cc.a2.position, k: 'person' });   // 女队员平时只在图书穹顶活动;被附身驾驶时也要能感应开门
         if (cc.server) actors.push({ p: cc.server.position, k: 'robot' });
         if (cc.chef) actors.push({ p: cc.chef.position, k: 'robot' });
