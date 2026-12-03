@@ -39,27 +39,15 @@
 
     /* ================= 西弧电视墙 ================= */
     (function buildTVWall() {
-      // 弧形墙板(cylθ=270° 中心,跨 64°,面朝穹顶心)
-      var wall = new THREE.Mesh(
-        new THREE.CylinderGeometry(7.3, 7.3, 3.4, 32, 1, true, cylStart(), 64 * Math.PI / 180),
-        MARS.matLambert(T.metalDark, { side: THREE.DoubleSide })
-      );
-      function cylStart() { return (270 - 32) * Math.PI / 180; }
-      wall.position.set(HX, F + 1.7, HZ);
-      group.add(wall);
-      // 墙顶檐 + 灯带
-      var cap = new THREE.Mesh(
-        new THREE.CylinderGeometry(7.35, 7.35, 0.14, 32, 1, true, cylStart(), 64 * Math.PI / 180),
-        MARS.matLambert(T.metal)
-      );
-      cap.position.set(HX, F + 3.5, HZ);
-      group.add(cap);
-      var strip = new THREE.Mesh(
-        new THREE.CylinderGeometry(7.28, 7.28, 0.05, 32, 1, true, cylStart(), 64 * Math.PI / 180),
-        mGlow
-      );
-      strip.position.set(HX, F + 3.42, HZ);
-      group.add(strip);
+      /* 【删除电视背板 2026-12-03】原弧形背板(半径 7.3、θ 238°~302°
+       * 的整块墙板 + 墙顶檐 + 灯带)南端正压在 hab→维修车间连廊的
+       * 穹顶门口上:门口方向 θ≈240°、壳面半径 8.5,背板在半径 7.3
+       * 处整块横在门口内侧,人到门口先撞板、门也露不全。用户点名
+       * 去掉:背板/顶檐/灯带整组删除,电视(曲面框+屏)原位保留,
+       * 直接以穹壳为背景壁挂。删除后门口 θ≈240° 方向从穹心到壳面
+       * 再无遮挡,连廊门感应开启与通行恢复正常(门的碰撞/感应走
+       * ZONES.doors,与背板无关;电视本体障碍 {-24.0,13.5,r1.2}
+       * 只管电视正前方,不覆盖门口) */
 
       // 电视(屏朝东 +x)
       /* 【删除电视柜 2026-12-03】原电视柜(木质,0.55×0.5×2.7)顶面
