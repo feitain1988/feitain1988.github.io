@@ -46,7 +46,7 @@
     { ax: 10.15, az: -2.90, bx: 22.18, bz: -6.34 },   // hub → lab(放射支廊:枢纽换乘直达实验室)
     { ax: 24.12, az: -20.27, bx: 26.18, bz: -13.77 }, // green → lab(工作区高频直连:温室—实验室)
     { ax: 26.08, az: 3.54, bx: 27.01, bz: -2.03 },    // lib → lab(短直连)
-    { ax: -27.01, az: 9.11, bx: -39.5, bz: 1.72 },    // hab → workshop(维修车间气密连廊)
+    { ax: -27.01, az: 9.11, bx: -39.5, bz: -1.9 },    // hab → workshop(维修车间气密连廊)【门对位修复 2026-12-03:B 端原落在车间东墙实墙段(局部 z 3.72),与墙上门口(局部 z≈0.1)错位交叉;改到 (-39.5,-1.9)=车间局部 (6.5, 0.1),正对门口】
     { ax: -15.73, az: -24.23, bx: -16.96, bz: -25.34 } // dine → 辐射避难所(短颈对接:避难所已移至贴餐厅穹顶,入口塔与廊口密封直达,太阳风暴时不出室外即可进入)
   ];
 
@@ -79,6 +79,10 @@
       return d ? d.open : 0;
     };
     MARS.doorObj = function (key) { return doorByKey[key] || null; };
+    /* 供 dome 之外建造的门登记使用(facilities.js 宇航服维护间:
+     * 直达主区的感应门 + 维护间自带气阀的内/外阀门)—— 登记进同
+     * 一张 doorList,仍由 dome.update 统一驱动、ZONES.doors 统一碰撞 */
+    MARS.registerDoor = registerDoor;
     dome.doors = doorList;
 
     var mFrame = new THREE.MeshStandardMaterial({ color: 0xb8bec8, roughness: 0.24, metalness: 0.92 });
@@ -481,6 +485,12 @@
       var lamp = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.10, 0.10), lampMat);
       lamp.position.set(0, 3.16, 0.2);
       p.add(lamp);
+      // 门口密封圈框(两面,与穿壳法兰垫圈同款 —— 全基地统一)
+      [-0.26, 0.26].forEach(function (zo) {
+        var gf = gasketFrame(2.3, 2.5);
+        gf.position.set(0, 0.02, zo);
+        p.add(gf);
+      });
       registerDoor({
         x: x, z: z, kind: 'portal', key: null,
         open: 0, ctl: null, target: 0,
@@ -488,6 +498,33 @@
         lampMat: lampMat
       });
       return p;
+    }
+
+    /* ---------- 门口密封圈框(矩形门洞统一)----------
+     * 与穿壳法兰的圆形垫圈同一材质(mSealDark)、同一条宽(0.1):
+     * 拱廊门框、气闸内外门等矩形门洞在开口四周贴一圈密封条,
+     * 门框两面都有 —— 全基地门口密封圈的样式/颜色/尺寸统一,
+     * 不再有的门口有、有的门口没有。 */
+    function gasketFrame(w, h) {
+      var grp = new THREE.Group();
+      [-1, 1].forEach(function (s) {
+        var v = new THREE.Mesh(MARS.sharedBox(), mSealDark);
+        v.scale.set(0.1, h, 0.08);
+        v.position.set(s * (w / 2 + 0.02), h / 2, 0);
+        v.receiveShadow = true;
+        grp.add(v);
+      });
+      var tp = new THREE.Mesh(MARS.sharedBox(), mSealDark);
+      tp.scale.set(w + 0.14, 0.1, 0.08);
+      tp.position.set(0, h + 0.02, 0);
+      tp.receiveShadow = true;
+      grp.add(tp);
+      var bt = new THREE.Mesh(MARS.sharedBox(), mSealDark);
+      bt.scale.set(w + 0.14, 0.08, 0.08);
+      bt.position.set(0, 0.01, 0);
+      bt.receiveShadow = true;
+      grp.add(bt);
+      return grp;
     }
 
     /* ---------- 穿壳密封法兰 + 内侧舱壁框 ----------
@@ -676,6 +713,12 @@
         panelL: doorL, panelR: doorR, baseLX: -0.76, baseRX: 0.76, travel: 1.5,
         lampMat: lampMatInner
       });
+      // 内门密封圈框(两面,与穿壳法兰垫圈同款)
+      [-0.29, 0.29].forEach(function (zo) {
+        var gfI = gasketFrame(3.0, 3.3);
+        gfI.position.set(0, F + 0.04, doorZ + 0.42 + zo);
+        air.add(gfI);
+      });
       /* 欢迎牌 */
       var signTex = (function () {
         var c = document.createElement('canvas'); c.width = 256; c.height = 48;
@@ -737,6 +780,12 @@
         panelL: oPanelL, panelR: oPanelR, baseLX: -0.71, baseRX: 0.71, travel: 1.45,
         lampMat: lampMatOuter
       });
+      // 外门密封圈框(两面,与穿壳法兰垫圈同款)
+      [-0.24, 0.24].forEach(function (zo) {
+        var gfO = gasketFrame(2.8, 2.9);
+        gfO.position.set(0, F + 0.04, 2.55 + zo);
+        air.add(gfO);
+      });
       var ramp = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.18, 4.6), MARS.matLambert(T.plate));
       ramp.position.set(0, 0.36, 4.9);
       ramp.receiveShadow = true;
@@ -758,6 +807,11 @@
       corridors: TUBES.map(function (t) {
         return { ax: t.ax, az: t.az, bx: t.bx, bz: t.bz, hw: 1.1 };
       }).concat([{ ax: 0, az: 8.8, bx: 0, bz: 17.0, hw: 1.85 }]),
+      /* 增压区边界形状(utils.js regionInside 专用,与 corridors 的
+       * 「可行走地面」口径分开):非穹顶增压空间(宇航服维护间等)
+       * 由 facilities.js 往这里登记条带/旋转盒,补齐内外分界 */
+      regionStrips: [],
+      regionBoxes: [],
       outdoor: { x: 0, z: 0, r: 82 },   // 南延后勤保障区(能源区/水厂)纳入步行范围
       /* 家具障碍(#8 FPV 碰撞):{x,z,r,h} —— h=障碍高度(米)。
        * main.js 的碰撞只挡 h ≥ 0.8 的(高过膝盖迈不过去);
@@ -773,13 +827,13 @@
         { x: -14.4, z: 11.2, r: 1.5, h: 1.1 }, { x: -24.0, z: 13.5, r: 1.2, h: 2.2 },
         /* lib:中央阅读桌 + 五排书架(东弧) */
         { x: 25, z: 10, r: 1.35, h: 0.95 },
-        { x: 25 + Math.cos(-54 * Math.PI / 180) * 6.15, z: 10 + Math.sin(-54 * Math.PI / 180) * 6.15, r: 1.5, h: 2.0 },
-        { x: 25 + Math.cos(-27 * Math.PI / 180) * 6.15, z: 10 + Math.sin(-27 * Math.PI / 180) * 6.15, r: 1.5, h: 2.0 },
-        { x: 25 + Math.cos(0) * 6.15, z: 10, r: 1.5, h: 2.0 },
-        { x: 25 + Math.cos(27 * Math.PI / 180) * 6.15, z: 10 + Math.sin(27 * Math.PI / 180) * 6.15, r: 1.5, h: 2.0 },
-        { x: 25 + Math.cos(54 * Math.PI / 180) * 6.15, z: 10 + Math.sin(54 * Math.PI / 180) * 6.15, r: 1.5, h: 2.0 },
-        /* cin:银幕 + 三排座椅(宽条用两圆近似) */
-        { x: 0, z: -43.3, r: 2.6, h: 3.0 },
+        { x: 25 + Math.cos(-54 * Math.PI / 180) * 5.7, z: 10 + Math.sin(-54 * Math.PI / 180) * 5.7, r: 1.5, h: 2.0 },
+        { x: 25 + Math.cos(-27 * Math.PI / 180) * 5.7, z: 10 + Math.sin(-27 * Math.PI / 180) * 5.7, r: 1.5, h: 2.0 },
+        { x: 25 + Math.cos(0) * 5.7, z: 10, r: 1.5, h: 2.0 },
+        { x: 25 + Math.cos(27 * Math.PI / 180) * 5.7, z: 10 + Math.sin(27 * Math.PI / 180) * 5.7, r: 1.5, h: 2.0 },
+        { x: 25 + Math.cos(54 * Math.PI / 180) * 5.7, z: 10 + Math.sin(54 * Math.PI / 180) * 5.7, r: 1.5, h: 2.0 },
+        /* cin:银幕 + 三排座椅(宽条用两圆近似)【2026-12-03 银幕内移后同步:幕面 -43.01 → -41.61】 */
+        { x: 0, z: -42.4, r: 2.0, h: 3.0 },
         { x: -1.8, z: -40.2, r: 1.9, h: 1.0 }, { x: 1.8, z: -40.2, r: 1.9, h: 1.0 },
         { x: -1.8, z: -38.2, r: 1.9, h: 1.0 }, { x: 1.8, z: -38.2, r: 1.9, h: 1.0 },
         { x: -1.8, z: -36.2, r: 1.9, h: 1.0 }, { x: 1.8, z: -36.2, r: 1.9, h: 1.0 },
@@ -790,12 +844,12 @@
         /* dine:餐桌×4 + 出餐台 + 后厨操作台(世界坐标,由 dining.js 本地布局换算) */
         { x: -12.76, z: -17.37, r: 1.05, h: 0.85 }, { x: -7.48, z: -20.22, r: 1.05, h: 0.85 },
         { x: -13.32, z: -20.94, r: 1.05, h: 0.85 }, { x: -9.98, z: -23.18, r: 1.05, h: 0.85 },
-        { x: -11.27, z: -24.31, r: 1.6, h: 1.0 }, { x: -14.09, z: -22.79, r: 1.6, h: 1.0 },
-        { x: -13.42, z: -24.92, r: 1.5, h: 1.0 }, { x: -11.65, z: -25.86, r: 1.5, h: 1.0 },
-        { x: -15.18, z: -23.97, r: 1.5, h: 1.0 },
+        { x: -12.68, z: -23.55, r: 1.6, h: 1.0 }, { x: -15.60, z: -23.91, r: 0.8, h: 1.9 },
+        { x: -13.42, z: -24.92, r: 1.5, h: 1.0 }, { x: -10.55, z: -26.45, r: 0.8, h: 2.05 },
+        { x: -6.47, z: -22.35, r: 0.6, h: 1.3 },
         /* gym:攀岩墙 / 蹦床 / 篮架 / 储物柜 / 观众席 / 滑翔索立柱×2(世界坐标,与 gym.js 本地布局对应,GYAW=0) */
         { x: -29.8, z: -15.4, r: 2.8, h: 2.5 }, { x: -34.0, z: -9.5, r: 1.8, h: 0.9 },
-        { x: -23.2, z: -8.5, r: 0.45, h: 3.0 }, { x: -36.35, z: -5.1, r: 1.7, h: 2.0 },
+        { x: -23.2, z: -8.5, r: 0.45, h: 3.0 }, { x: -35.5, z: -6.1, r: 1.7, h: 2.0 },
         { x: -36.15, z: -11.9, r: 1.5, h: 1.2 }, { x: -34.7, z: -2.6, r: 1.2, h: 1.2 },
         { x: -33.25, z: -4.3, r: 0.35, h: 3.4 }, { x: -26.35, z: -4.3, r: 0.35, h: 3.4 },
         /* 室外设施(与 base.js / rover.js 布局一致;此前室外 0 障碍,
@@ -827,13 +881,23 @@
         { x: 28, z: -12.6, r: 1.6, h: 2.2 }, { x: 24.6, z: -11.4, r: 1.4, h: 2.4 },
         { x: -46, z: -2, r: 5.4, h: 4.2 },    /* 维修车间机库 */
         { x: -19.7, z: -27.8, r: 2.6, h: 1.6 },   /* 辐射避难所土埂(避难所贴餐厅穹顶、短颈廊直达;碰撞只算土埂,入口塔留给走廊通行) */
-        /* 宇航服维护间:原整圆 r2.9 罩住全屋,连门口都走不到 —— 改为
-         * 后部保养区(服架/保养台/后墙)一圈封锁 + 两侧墙各一圈,前部
-         * 除尘区(门口/气幕/格栅,世界 ≈(-4.5,19.4))留空可达:人经气
-         * 密连廊(facilities.js)从栈桥过来能真正站进除尘间 */
-        { x: -6.9, z: 19.9, r: 1.55, h: 2.8 },   /* 维护间·后部保养区 */
-        { x: -4.7, z: 22.3, r: 0.9, h: 2.8 },    /* 维护间·北侧墙 */
-        { x: -6.6, z: 17.6, r: 0.9, h: 2.8 },    /* 维护间·南侧墙 */
+        /* 宇航服维护间(新址:枢纽南南西壳边,径向 -30°,中心
+         * (-6.65,11.52),局部 +z 朝舱外):中央通道(直达门→除尘区→
+         * 气阀舱)留空可达,两侧服架/保养台/墙体/气阀舱壁用小圈封锁;
+         * 坐标由 facilities.js 局部布局按 (s=切向, d=径向) 换算 */
+        { x: -8.29, z: 9.65, r: 1.0, h: 2.8 },    /* 维护间·服架 1(西墙) */
+        { x: -8.94, z: 10.78, r: 1.0, h: 2.8 },   /* 维护间·服架 2(西墙) */
+        { x: -4.57, z: 11.91, r: 0.95, h: 2.8 },  /* 维护间·保养台(东墙) */
+        { x: -8.70, z: 9.76, r: 0.9, h: 2.8 },    /* 维护间·西墙(后段) */
+        { x: -9.60, z: 11.32, r: 0.9, h: 2.8 },   /* 维护间·西墙(前段) */
+        { x: -4.11, z: 12.41, r: 0.9, h: 2.8 },   /* 维护间·东墙(后段) */
+        { x: -5.01, z: 13.97, r: 0.9, h: 2.8 },   /* 维护间·东墙(前段) */
+        { x: -3.94, z: 10.83, r: 0.85, h: 2.8 },  /* 维护间·后墙东段(直达门旁) */
+        { x: -7.41, z: 8.83, r: 0.85, h: 2.8 },   /* 维护间·后墙西段(直达门旁) */
+        { x: -5.99, z: 14.27, r: 0.9, h: 2.8 },   /* 维护间·前墙东段(内阀旁) */
+        { x: -9.36, z: 12.32, r: 0.9, h: 2.8 },   /* 维护间·前墙西段(内阀旁) */
+        { x: -7.15, z: 14.99, r: 0.65, h: 2.6 },  /* 气阀舱·东壁 */
+        { x: -9.40, z: 13.69, r: 0.65, h: 2.6 },  /* 气阀舱·西壁 */
         /* 星舰体系(starship.js):主着陆场全栈+捕获塔 / 备用场助推器+塔 / ISRU 工厂+罐区 */
         { x: -52, z: 50, r: 3.6, h: 26 }, { x: -43.5, z: 47, r: 1.7, h: 30 },
         { x: 38, z: -38, r: 3.4, h: 16 }, { x: 30.5, z: -35, r: 1.5, h: 15 },

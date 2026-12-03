@@ -368,8 +368,10 @@
         var step = sp * dt * mag;
         var nx = fpv.pos.x + mx * step;
         var nz = fpv.pos.z + mz * step;
-        if (groundAt(nx, fpv.pos.z) !== null && !collideAt(nx, fpv.pos.z)) fpv.pos.x = nx;   // 分轴滑墙 + 家具碰撞
-        if (groundAt(fpv.pos.x, nz) !== null && !collideAt(fpv.pos.x, nz)) fpv.pos.z = nz;
+        if (groundAt(nx, fpv.pos.z) !== null && !collideAt(nx, fpv.pos.z) &&
+          !MARS.crossBlocked(fpv.pos.x, fpv.pos.z, nx, fpv.pos.z, { kind: 'person' })) fpv.pos.x = nx;   // 分轴滑墙 + 家具碰撞 + 内外分界(与实体同一套:只能经门进出增压区)
+        if (groundAt(fpv.pos.x, nz) !== null && !collideAt(fpv.pos.x, nz) &&
+          !MARS.crossBlocked(fpv.pos.x, fpv.pos.z, fpv.pos.x, nz, { kind: 'person' })) fpv.pos.z = nz;
         fpv.bob += dt * sp * 1.9;
       }
       var gy = groundAt(fpv.pos.x, fpv.pos.z);

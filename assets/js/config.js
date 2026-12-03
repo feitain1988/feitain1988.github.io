@@ -208,7 +208,7 @@
     { id: 'lab',     name: '科研实验室', x: 28,    z: -8,    look: [28, 2.2, -8],      radius: 10.5, theta: -0.90, kind: 'in' },
     { id: 'workshop', name: '维修车间',  x: -46,   z: -2,    look: [-46, 2.2, -2],     radius: 13,  theta: 1.35,  kind: 'out' },
     { id: 'shelter', name: '辐射避难所', x: -19.7, z: -27.8, look: [-19.7, 1.2, -27.8], radius: 7,   theta: 0.40,  kind: 'out' },
-    { id: 'suitroom', name: '宇航服维护间', x: -5.6, z: 19.8, look: [-5.6, 1.6, 19.8], radius: 7.5, theta: 2.90,  kind: 'out' },
+    { id: 'suitroom', name: '宇航服维护间', x: -6.65, z: 11.52, look: [-6.65, 1.6, 11.52], radius: 8.5, theta: -0.52,  kind: 'out' },
     { id: 'lifesupport', name: '生命支持舱', x: 15, z: -45,  look: [15, 2.0, -45],     radius: 9,   theta: 2.60,  kind: 'out' },
     { id: 'waterworks', name: '融冰净化厂', x: 31, z: -57,   look: [31, 2.0, -57],     radius: 11,  theta: 2.80,  kind: 'out' },
     { id: 'drill',   name: '水冰开采场', x: 42,    z: -63,   look: [42, 2.6, -63],     radius: 11,  theta: 2.60,  kind: 'out' },

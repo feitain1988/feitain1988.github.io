@@ -440,21 +440,25 @@
         Math.hypot(x - L.gym.x, z - L.gym.z) < 15.5;         // 餐厅/运动馆同样避沙
     }
     (function buildDust() {
-      var N = 500, arr = new Float32Array(N * 3);
+      /* 质感改造:粒子数 500 → 1500、贴图换成横向风蚀流纹
+       * (dustStreak)、单颗更扁更薄、高度更贴地 —— 成片是贴地
+       * 流淌的风沙带,不再是一团团蓬松的棉花球。平流速度/风向/
+       * 尘暴加速等运动逻辑一律不动(见 world.update) */
+      var N = 1500, arr = new Float32Array(N * 3);
       for (var i = 0; i < N; i++) {
         var dx = (rng() * 2 - 1) * 110;
         var dz = (rng() * 2 - 1) * 110;
         while (inAnyDome(dx, dz)) { dx += (dx >= 0 ? 26 : -26); dz += (dz >= 0 ? 26 : -26); }
         arr[i * 3] = dx;
-        arr[i * 3 + 1] = 0.4 + rng() * 6;
+        arr[i * 3 + 1] = 0.25 + Math.pow(rng(), 1.5) * 5.5;
         arr[i * 3 + 2] = dz;
         dustVel.push(0.2 + rng() * 0.8);
       }
       var g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
       var m = new THREE.PointsMaterial({
-        map: T.dustSprite, color: 0xd98d5c, size: 1.1, transparent: true,
-        opacity: 0.28, depthWrite: false, fog: true
+        map: T.dustStreak, color: 0xd98d5c, size: 1.5, transparent: true,
+        opacity: 0.16, depthWrite: false, fog: true
       });
       dust = new THREE.Points(g, m);
       near.add(dust);
@@ -467,7 +471,7 @@
      * 穹顶内部也留少量(气闸带入的尘),不再整层避开穹顶。 */
     var fineDust, fineVel = [];
     (function buildFineDust() {
-      var N = 650, arr = new Float32Array(N * 3);
+      var N = 1700, arr = new Float32Array(N * 3);
       for (var i = 0; i < N; i++) {
         arr[i * 3] = (rng() * 2 - 1) * 68;
         arr[i * 3 + 1] = 0.3 + rng() * 9;
@@ -477,7 +481,7 @@
       var g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
       var m = new THREE.PointsMaterial({
-        map: T.dustSprite, color: 0xe8b088, size: 0.5, transparent: true,
+        map: T.dustSprite, color: 0xe8b088, size: 0.34, transparent: true,
         opacity: 0.10, depthWrite: false, fog: true
       });
       fineDust = new THREE.Points(g, m);
@@ -603,16 +607,18 @@
         if (MARS.ui && MARS.ui.showTip) MARS.ui.showTip('🌤 沙尘暴正在消散,太阳能阵列恢复追日', 4500);
       }
       if (dust) {
-        dust.material.opacity = 0.28 + ds.factor * 0.5;
-        dust.material.size = 1.1 + ds.factor * 1.6;
+        /* 只改外观:尘暴时流纹带变长变浓,而不是圆团胀大成棉絮;
+         * 风速/风向/强度推进逻辑不变 */
+        dust.material.opacity = 0.16 + ds.factor * 0.40;
+        dust.material.size = 1.5 + ds.factor * 0.9;
       }
       /* 悬浮细尘:逆光(glowF)时显形,沙尘暴时密度/粒径骤增 */
       if (fineDust) {
         var stNow = MARS.sunState;
         var glowNow = stNow ? stNow.glowF : 0;
         var dayNow = stNow ? stNow.dayF : 0;
-        fineDust.material.opacity = (0.07 + glowNow * 0.16 + ds.factor * 0.34) * (0.35 + dayNow * 0.65);
-        fineDust.material.size = 0.5 + ds.factor * 1.1;
+        fineDust.material.opacity = (0.06 + glowNow * 0.13 + ds.factor * 0.30) * (0.35 + dayNow * 0.65);
+        fineDust.material.size = 0.34 + ds.factor * 0.5;
         var fp = fineDust.geometry.attributes.position;
         var fWind = 1 + ds.factor * 3.5;
         for (var fi = 0; fi < fp.count; fi++) {

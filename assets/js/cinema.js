@@ -38,44 +38,42 @@
       return m;
     }
 
-    var SCREEN_Z = CZ - 7.35;   // 银幕面位置(幕面微前于背墙)
+    var SCREEN_Z = CZ - 5.95;   // 银幕面位置(幕面微前于背墙)【内移 2026-12-03:原 CZ-7.35 时幕面虽在平面距 8.44<8.5,但穹壳是球面——幕顶高 4.55 处玻璃只允许径向 7.18,银幕上角/侧柱/格栅实际都穿出玻璃(用户实测"大屏幕跑到穹顶外面")。整套银幕组件内移 1.4 并按球面重新核算尺寸,见 buildScreen 注释】
 
     /* ================= 北弧背墙 + 舞台 ================= */
     (function buildWall() {
-      // 北弧墙板(cylθ=180° 中心,跨 66°)
+      // 北弧墙板(cylθ=180° 中心,跨 66°)【内收 2026-12-03:半径 7.9 → 7.15、高 4.6 → 4.3:原墙顶(高 4.6、径向 7.9)同样穿出球面(该高度只许 7.15);新墙顶径向 7.15 ≤ 允许 7.33】
       var thS = (180 - 33) * Math.PI / 180;
       var wall = new THREE.Mesh(
-        new THREE.CylinderGeometry(7.9, 7.9, 4.6, 32, 1, true, thS, 66 * Math.PI / 180),
+        new THREE.CylinderGeometry(7.15, 7.15, 4.3, 32, 1, true, thS, 66 * Math.PI / 180),
         MARS.matLambert(null, { color: 0x17141a, side: THREE.DoubleSide })
       );
-      wall.position.set(CX, F + 2.3, CZ);
+      wall.position.set(CX, F + 2.15, CZ);
       group.add(wall);
       // 舞台
       group.add(box(mFrameDark, 0, F, SCREEN_Z - 0.55, 9.6, 0.42, 1.2));
       group.add(box(MARS.matLambert(null, { color: 0x2a2226 }), 0, F + 0.42, SCREEN_Z - 0.35, 9.6, 0.45, 1.5));
-      // 侧柱 + 灯带 + 顶部格栅
-      [-4.9, 4.9].forEach(function (x) {
-        group.add(box(mFrame, CX + x, F, SCREEN_Z + 0.25, 0.5, 5.0, 0.7));
-        group.add(box(MARS.matBasic(null, { color: 0x74d0ee }), CX + x, F + 2.4, SCREEN_Z + 0.62, 0.14, 1.6, 0.1, false));
+      // 侧柱 + 灯带 + 顶部格栅【内收 2026-12-03:侧柱 ±4.9 → ±4.35、高 5.0 → 4.4(原柱顶径向 8.63 穿玻璃);格栅宽 10 → 8.2、高 F+4.9 → F+4.4】
+      [-4.35, 4.35].forEach(function (x) {
+        group.add(box(mFrame, CX + x, F, SCREEN_Z + 0.25, 0.5, 4.4, 0.7));
+        group.add(box(MARS.matBasic(null, { color: 0x74d0ee }), CX + x, F + 2.2, SCREEN_Z + 0.62, 0.14, 1.6, 0.1, false));
       });
-      group.add(box(mFrameDark, 0, F + 4.9, SCREEN_Z + 0.2, 10.0, 0.35, 0.9));
+      group.add(box(mFrameDark, 0, F + 4.4, SCREEN_Z + 0.2, 8.2, 0.35, 0.9));
     })();
 
     /* ================= 银幕 =================
-     * 【放大 2026-12-02】用户嫌小:银幕放大到占满北弧前墙 —— 前墙
-     * 立面由两侧柱(±4.9)与顶部格栅(底沿 F+4.9)围成,墙板高 4.6。
-     * 新银幕 9.4×4.3:左右缘 ±4.7 与侧柱内缘(±4.65)齐平、由侧柱
-     * 当天然边框;竖向 F+0.25…F+4.55(下沿藏在舞台后,实际可见
-     * F+0.87…F+4.55),顶沿距格栅留 0.35、距墙顶留 0.05。幕面 z
-     * 不动(SCREEN_Z+0.34):幕角平面距 sqrt(4.7²+7.01²)=8.44 <
-     * 穹壳 R8.5 不穿玻璃;幕面在弧形墙板之前(墙面在 x=±4.7 处
-     * 的 z 已退到幕后 0.6+),不穿墙。背板同步放大 9.8×4.6。
-     * 画布 256×144 → 320×144:与新幕面宽高比(2.19)基本一致,
-     * 海报/字幕不变形(drawScreen 的 W 同步改 320,海报火星球
-     * 等绝对坐标元素 x +64 保持原构图位置)。 */
+     * 【内移+按球面重算 2026-12-03】2026-12-02 放大到 9.4×4.3 时只验
+     * 了"幕角平面距 8.44 < R8.5",漏了穹壳是球面:幕顶高 4.55 处玻
+     * 璃只允许径向 sqrt(8.5²-4.55²)=7.18,幕角径向 8.44 实际穿出
+     * 玻璃 1.2m+(用户实测"大屏幕跑到穹顶外面")。现整套内移:幕面
+     * 距心 5.61(SCREEN_Z=CZ-5.95,幕面 +0.34),银幕 8.0×3.6(宽高
+     * 比 2.22 与画布 320×144 一致,不变形),中心高 F+2.15、顶沿
+     * F+3.95:幕角径向 sqrt(4²+5.61²)=6.89 ≤ 该高度允许 7.53,余
+     * 量 0.64;背板 8.4×3.9 角径向 7.04 ≤ 7.45。仍是全厅最大银幕,
+     * 正对三排座椅、不挡南侧放映亭与北门走道。 */
     var screenMesh;
     (function buildScreen() {
-      group.add(box(MARS.matLambert(null, { color: 0x0a0a0c }), 0, F + 0.2, SCREEN_Z + 0.29, 9.8, 4.6, 0.06));   // 【纸薄化 2026-12-03】背板 0.45 → 0.06:银幕是纸一样薄的面板,只留薄背板当前框;前脸位置不变(SCREEN_Z+0.32,幕面 +0.34)
+      group.add(box(MARS.matLambert(null, { color: 0x0a0a0c }), 0, F + 0.2, SCREEN_Z + 0.29, 8.4, 3.9, 0.06));   // 【纸薄化 2026-12-03】背板 0.45 → 0.06:银幕是纸一样薄的面板,只留薄背板当前框;前脸位置不变(SCREEN_Z+0.32,幕面 +0.34)
       var cv = document.createElement('canvas');
       /* 【分辨率修复 2026-12-03】320×144 + NearestFilter 贴 9.4m 银幕
        * 只有 34 px/m,海报字全是锯齿块。座位距幕 3~7m,升到
@@ -88,10 +86,10 @@
       tex.anisotropy = 8;
       tex.colorSpace = THREE.SRGBColorSpace;
       screenMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(9.4, 4.3),
+        new THREE.PlaneGeometry(8.0, 3.6),
         new THREE.MeshBasicMaterial({ map: tex })
       );
-      screenMesh.position.set(0, F + 2.4, SCREEN_Z + 0.34);
+      screenMesh.position.set(0, F + 2.15, SCREEN_Z + 0.34);
       group.add(screenMesh);
       tag(screenMesh);
       cinema.screen = { ctx: ctx, tex: tex, canvas: cv };
@@ -106,10 +104,10 @@
         color: 0xfff2d0, transparent: true, opacity: 0.10,
         blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
       });
-      var len = 12.0;
+      var len = 11.0;   // 【2026-12-03】银幕内移后光束同步缩短,锥尖落在新幕面(-41.61)附近
       beam = new THREE.Mesh(new THREE.ConeGeometry(2.2, len, 4, 1, true), beamMat);
       beam.rotation.x = Math.PI / 2;
-      beam.position.set(0, F + 4.9, -36.6);
+      beam.position.set(0, F + 4.9, -36.35);
       beam.scale.set(1, 1, 0.6);
       beam.visible = false;
       group.add(beam);

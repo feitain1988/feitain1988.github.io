@@ -189,12 +189,12 @@
       var shp = P(-19.7, -27.8);
       g.fillStyle = '#ff8a7a';
       g.beginPath(); g.arc(shp[0], shp[1], 3, 0, Math.PI * 2); g.fill();
-      var srp = P(-5.6, 19.8);
+      var srp = P(-6.65, 11.52);
       g.fillStyle = '#8ff0a4'; g.fillRect(srp[0] - 2.4, srp[1] - 2, 4.8, 4);
-      // 气密连廊:维护间门口 → 气闸栈桥西沿(维护间是气闸必经站,图上也要连通)
-      var lk1 = P(-3.62, 19.10), lk2 = P(-1.45, 19.62);
+      // 维护间连通:后侧短颈直连枢纽主区 + 前侧气阀舱伸向舱外(图上也要连通)
+      var lk1 = P(-5.2, 9.01), lk2 = P(-6.65, 11.52), lk3 = P(-8.88, 15.38);
       g.strokeStyle = '#8ff0a4'; g.lineWidth = 1.4;
-      g.beginPath(); g.moveTo(lk1[0], lk1[1]); g.lineTo(lk2[0], lk2[1]); g.stroke();
+      g.beginPath(); g.moveTo(lk1[0], lk1[1]); g.lineTo(lk2[0], lk2[1]); g.lineTo(lk3[0], lk3[1]); g.stroke();
       // 星舰主着陆场(西北,-52,50)+ 捕获塔 / 备用着陆场(东北,31,67,同在北侧发射区)
       // 坐标与 starship.js 的 MAIN/T1/BACK 一致(外移后新址);默认视野
       // (±40)下三者都在图外,经 PC 钳到边缘圈以小圈示意方位,不再整个

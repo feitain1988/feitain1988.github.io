@@ -845,8 +845,9 @@
      * 与舱内三人的便装形成对比:白色 EVA 硬式宇航服 + 金色面罩 +
      * PLSS 生命保障背包(双氧罐)+ 胸前控制单元 + 红色条纹(队长标识)。
      * 沿全域巡逻路线行走:主/备用发射场、ISRU、机智号展区、通信站、
-     * 制氧站、水区、能源区(太阳能/储能/核电)、维修车间,最后经气闸
-     * 回舱;到点停下检查/张望;面朝局部 -z(与真人模型同式)。 */
+     * 制氧站、水区、能源区(太阳能/储能/核电)、维修车间,最后经维护
+     * 间气阀回舱(进主区先在维护间除尘脱服);到点停下检查/张望;
+     * 面朝局部 -z(与真人模型同式)。 */
     var eva = new THREE.Group();
     group.add(eva);
     creatures.eva = eva;
@@ -2077,19 +2078,21 @@
       }
 
       if (gateEVA) {
-      /* ---- EVA 出舱宇航员:全域巡逻 + 经气闸进出舱 ----
-       * 老着陆场拆除后改为全域大环线:气闸出舱 → 西北主发射场(台座/
-       * 捕获塔/ISRU)→ 北侧横穿 → 备用着陆场 → 机智号展区 → 深空通信
-       * 站 → 东侧南下(实验室/温室东侧)→ 制氧站 → 水区(回收/融冰/
-       * 储水罐)→ 南带能源区(储能/变电/核电/太阳能)→ 西侧北上(维修
-       * 车间/居住穹顶西侧)→ 维护间除尘脱服 → 气闸回舱;出舱镜像:
-       * 气闸 → 栈桥 → 气密连廊 → 维护间服检 → 舱外(维护间是气闸
-       * 与舱外之间的必经站,双向都停)。全程走共用碰撞 moveActor;
-       * 路点与线段均按穹顶 R + 设施占地避让(线段最近点逐段验算),
-       * 不穿穹顶/不穿墙。带 lock 的路点走气闸互锁顺序(enter:外门
-       * 开→进舱→外门关→内门开→进枢纽;exit 镜像),门由
-       * MARS.setDoorCtl 强制驱动,阶段内 passDoor 放行正在通过的
-       * 那扇。重力步态:腿摆幅小、步频慢。 */
+      /* ---- EVA 出舱宇航员:全域巡逻 + 经维护间气阀进出舱 ----
+       * 全域大环线:维护间气阀出舱 → 西北主发射场(台座/捕获塔/
+       * ISRU)→ 北侧横穿 → 备用着陆场 → 机智号展区 → 深空通信站
+       * → 东侧南下(实验室/温室东侧)→ 制氧站 → 水区(回收/融冰/
+       * 储水罐)→ 南带能源区(储能/变电/核电/太阳能)→ 西侧北上
+       * (维修车间/居住穹顶西侧)→ 回到维护间气阀前。进出主区只走
+       * 宇航服维护间这一条线(维护间直连枢纽主区、对外出口是它
+       * 自带的气阀):回舱 —— 外阀 → 气阀舱 → 内阀 → 维护间除尘
+       * 脱服 → 直达门进枢纽;出舱镜像 —— 直达门 → 维护间服检穿
+       * 服 → 内阀 → 气阀舱 → 外阀 → 舱外。全程走共用碰撞
+       * moveActor;路点与线段均按穹顶 R + 设施占地避让,不穿穹
+       * 顶/不穿墙。带 lock 的路点走维护间气阀互锁顺序(suitEnter/
+       * suitExit,evSuitLockStages),两阀由 MARS.setDoorCtl 强制
+       * 驱动、互锁保持(一阀开时另一阀被强制关闭),阶段内
+       * passDoor 放行正在通过的那扇。重力步态:腿摆幅小、步频慢。 */
       var EV = creatures._ev;
       if (!EV) EV = creatures._ev = { i: 0, wait: 3.0, yaw: 2.6, phase: 0, moving: false, lockStage: -1, stages: null, vel: 0, bob: 0, stepK: 0 };
       var EVA_WAY = [
@@ -2131,22 +2134,13 @@
         { x: -28.0, z: 24.0, pause: 0 },     // 巡逻车西侧通过
         { x: -24.0, z: 31.0, pause: 0 },     // 巡逻车北侧通过
         { x: -16.0, z: 28.0, pause: 0 },
-        { x: -8.0, z: 24.0, pause: 0 },
-        { x: -6.5, z: 24.4, pause: 0 },      // 宇航服维护间北侧通过(贴北沿,避开维护间屋角)
-        { x: -1.0, z: 24.2, pause: 0 },      // 沿北沿东行
-        { x: 0.9, z: 20.5, pause: 0 },       // 气闸前(避开邮箱)
-        { x: -1.7, z: 19.55, pause: 0 },     // 横穿栈桥 → 气密连廊
-        { x: -4.52, z: 19.41, pause: 5.0 },  // ★回舱先行进维护间:气幕除尘 + 抽尘脱服(除尘灯转工作态)
-        { x: -1.7, z: 19.55, pause: 0 },     // 经气密连廊回气闸栈桥
-        { x: 0, z: 3.5, pause: 5.0, lock: 'enter' },  // 经气闸进舱 → 枢纽南
-        { x: 0, z: 17.6, pause: 0, lock: 'exit' },    // 经气闸出舱 → 栈桥口
-        { x: 0.9, z: 20.5, pause: 0 },
-        { x: -1.7, z: 19.55, pause: 0 },     // 横穿栈桥 → 气密连廊
-        { x: -4.52, z: 19.41, pause: 4.5 },  // ★出舱先进维护间:服检 + 取用外勤装备(除尘灯转工作态)
-        { x: -1.7, z: 19.55, pause: 0 },     // 服检毕,经气密连廊回栈桥
-        { x: 0.9, z: 20.5, pause: 0 },
-        { x: -1.0, z: 24.2, pause: 0 },      // 北行:沿维护间北沿出发巡逻
-        { x: -6.5, z: 24.4, pause: 0 },
+        { x: -12.5, z: 23.5, pause: 0 },     // 转向维护间气阀(枢纽南南西)
+        { x: -10.40, z: 18.01, pause: 0 },   // 维护间气阀外(待进舱)
+        { x: -7.23, z: 12.48, pause: 5.0, lock: 'suitEnter' },  // ★经气阀进维护间:气幕除尘 + 抽尘脱服(除尘灯转工作态)
+        { x: -3.25, z: 5.63, pause: 5.0 },   // 经直达门进枢纽主区(维护间与主区直连)
+        { x: -7.23, z: 12.48, pause: 4.5 },   // ★出舱先回维护间:服检 + 穿服取装备(除尘灯转工作态)
+        { x: -10.40, z: 18.01, pause: 0, lock: 'suitExit' },    // 经维护间气阀出舱
+        { x: -12.5, z: 23.5, pause: 0 },     // 北行出发巡逻
         { x: -16.0, z: 28.0, pause: 0 },
         { x: -24.0, z: 31.0, pause: 0 }      // 绕巡逻车北侧 → 回到出发点
       ];
@@ -2242,6 +2236,36 @@
           { door: 'outer', to: null }
         ];
       }
+      /* 维护间气阀互锁顺序(维护间自带气阀,键 suitIn/suitOut):
+       * 与主气闸同构 —— 开一阀前先把另一阀强制关闭(hold 阶段),
+       * 顺序走完两阀都释放回感应(null)。坐标沿维护间径向轴:
+       * 外阀前 -9.53,16.50 / 气阀舱中 -8.28,14.34 / 除尘区即
+       * 终点 (tx,tz)。suitEnter 终点=除尘区;suitExit 起点=除尘
+       * 区、终点=舱外待行点。 */
+      function evSuitLockStages(kind, tx, tz) {
+        if (kind === 'suitEnter') return [
+          { move: [-9.53, 16.50] },
+          { door: 'suitIn', to: 0, waitClosed: 0.99 },
+          { door: 'suitOut', to: 1, waitOpen: 0.9 },
+          { move: [-8.28, 14.34], pass: 'suitOut' },
+          { door: 'suitOut', to: 0, waitClosed: 0.05 },
+          { door: 'suitIn', to: 1, waitOpen: 0.9 },
+          { move: [tx, tz], pass: 'suitIn' },
+          { door: 'suitIn', to: null },
+          { door: 'suitOut', to: null }
+        ];
+        return [
+          { move: [-7.23, 12.48] },
+          { door: 'suitOut', to: 0, waitClosed: 0.99 },
+          { door: 'suitIn', to: 1, waitOpen: 0.9 },
+          { move: [-8.28, 14.34], pass: 'suitIn' },
+          { door: 'suitIn', to: 0, waitClosed: 0.05 },
+          { door: 'suitOut', to: 1, waitOpen: 0.9 },
+          { move: [tx, tz], pass: 'suitOut' },
+          { door: 'suitOut', to: null },
+          { door: 'suitIn', to: null }
+        ];
+      }
       var evwp = EVA_WAY[EV.i];
       // 跨门槛系数:正穿气闸门(带 pass 的 move 阶段)时渐入高抬腿,出门后渐回常态
       var stepTgt = (EV.lockStage >= 0 && EV.stages && EV.stages[EV.lockStage] && EV.stages[EV.lockStage].pass) ? 1 : 0;
@@ -2276,7 +2300,9 @@
         EV.wait -= dtc; EV.moving = false;
         evAnimIdle();
       } else if (evwp.lock) {
-        EV.stages = evLockStages(evwp.lock, evwp.x, evwp.z);
+        EV.stages = (evwp.lock === 'suitEnter' || evwp.lock === 'suitExit')
+          ? evSuitLockStages(evwp.lock, evwp.x, evwp.z)
+          : evLockStages(evwp.lock, evwp.x, evwp.z);
         EV.lockStage = 0;
       } else {
         if (evMoveTo(evwp.x, evwp.z, null)) {

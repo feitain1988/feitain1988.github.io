@@ -124,7 +124,8 @@
       var pg = new THREE.Group();
       pg.position.set(tb.x, 0, tb.z);
       group.add(pg);
-      pg.add(cyl(mMetalDark, 0.02, 0.02, 1.5, 0, 2.9, 0, 6));
+      // 【吊杆接壳 2026-12-03】原杆长 1.5、顶端停在半空(距壳还有 2m+);按每张桌的径向位置把杆延长到穹壳,吊灯真正挂住
+      pg.add(cyl(mMetalDark, 0.02, 0.02, Math.sqrt(56.25 - (tb.x * tb.x + tb.z * tb.z)) - 2.92, 0, 2.9, 0, 6));
       var shade = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.26, 18, 1, true), mMetalDark);
       shade.position.y = 2.86;
       shade.castShadow = true;
@@ -173,10 +174,17 @@
       var kt = new THREE.Group();
       kt.position.set(0, 0, -6.15);
       group.add(kt);
-      var bench = box(mHull, 0, 0, 0, 8.2, 0.9, 0.8);
+      /* 【移回穹内 2026-12-03】后厨整排柜子原先穿出玻璃:操作台长 8.2
+       * 时两端后角距心 7.73 > 壳 R7.5,落地置物架角 7.77、冰箱顶角
+       * 7.41(高 2.05 处玻璃只许 7.22)。后厨深度不能动(厨师阿铁站在
+       * 操作台与出餐台之间,台前移会吞掉工位),改法:操作台缩短到
+       * 6.6(后角 7.33 ≤ 台高处允许 7.45)、冰箱内收 3.9→3.55(顶角
+       * 7.0 ≤ 7.22)、置物架改成台面架(见下)。灶眼/炖锅/砧板/水槽
+       * 相对位置不变 */
+      var bench = box(mHull, 0, 0, 0, 6.6, 0.9, 0.8);
       tag(bench);
       kt.add(bench);
-      kt.add(box(mSteel, 0, 0.90, 0, 8.3, 0.04, 0.9));
+      kt.add(box(mSteel, 0, 0.90, 0, 6.7, 0.04, 0.9));
       // 灶台:4 个灶眼 + 一口炖锅(厨师机器人面前)
       [-1.75, -1.15].forEach(function (x) {
         kt.add(cyl(mMetalDark, 0.17, 0.17, 0.025, x, 0.945, 0, 14));
@@ -197,17 +205,17 @@
       // 水槽
       kt.add(box(mMetalDark, 1.7, 0.90, 0, 0.8, 0.10, 0.55, false));
       kt.add(box(mSteel, 1.7, 1.02, -0.18, 0.06, 0.22, 0.06, false));
-      // 冰箱(带状态灯)
-      var fridge = box(mHull, 3.9, 0, 0, 0.95, 2.05, 0.85);
+      // 冰箱(带状态灯)【内收 2026-12-03:3.9 → 3.25:原顶角距心 7.41、内收到 3.55 后顶角仍 7.26,高 2.05 处玻璃只许 7.22;收到 3.25 后最远顶角 7.14,留 0.08 余量】
+      var fridge = box(mHull, 3.25, 0, 0, 0.95, 2.05, 0.85);
       tag(fridge);
       kt.add(fridge);
-      kt.add(box(mGlow, 3.55, 1.78, 0.44, 0.07, 0.07, 0.02, false));
-      // 置物架 + 罐子(食材)
+      kt.add(box(mGlow, 2.9, 1.78, 0.44, 0.07, 0.07, 0.02, false));
+      // 置物架 + 罐子(食材)【改台面架 2026-12-03:原落地架在后厨西端,顶角距心 7.77 穿出玻璃;改成架在操作台西段台面上的立架(总高 0.94+1.0,顶角 7.07 ≤ 允许 7.24),罐子照旧三层】
       var shelf = new THREE.Group();
-      shelf.position.set(-3.9, 0, 0);
+      shelf.position.set(-2.4, 0.94, -0.15);
       kt.add(shelf);
-      [-0.45, 0.45].forEach(function (x) { shelf.add(box(mMetalDark, x, 0, 0, 0.06, 1.9, 0.5, false)); });
-      [0.55, 1.15, 1.75].forEach(function (y) {
+      [-0.45, 0.45].forEach(function (x) { shelf.add(box(mMetalDark, x, 0, 0, 0.06, 1.0, 0.5, false)); });
+      [0.25, 0.55, 0.85].forEach(function (y) {
         shelf.add(box(mMetal, 0, y, 0, 1.0, 0.04, 0.5, false));
         for (var j = 0; j < 3; j++) {
           var jar = cyl(MARS.matLambert(null, { color: [0xd8b06a, 0xc96a2e, 0x7fae4c][j] }),

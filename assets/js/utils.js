@@ -293,19 +293,94 @@
     if (!opts.self) {
       opts = { kind: opts.kind, passDoor: opts.passDoor, self: pos };
     }
+    /* 内外分界:每种走法(整步/分轴滑墙/推出)都还要过 crossBlocked
+     * —— 跨增压区边界只能经门,巡逻与附身驾驶同一套(见下) */
+    var cross = function (tx, tz) { return MARS.crossBlocked(pos.x, pos.z, tx, tz, opts); };
     var nx = pos.x + dx, nz = pos.z + dz;
-    if (!MARS.hitObstacle(nx, nz, bodyR, opts)) { pos.x = nx; pos.z = nz; return true; }
-    if (!MARS.hitObstacle(nx, pos.z, bodyR, opts)) { pos.x = nx; return true; }
-    if (!MARS.hitObstacle(pos.x, nz, bodyR, opts)) { pos.z = nz; return true; }
+    if (!MARS.hitObstacle(nx, nz, bodyR, opts) && !cross(nx, nz)) { pos.x = nx; pos.z = nz; return true; }
+    if (!MARS.hitObstacle(nx, pos.z, bodyR, opts) && !cross(nx, pos.z)) { pos.x = nx; return true; }
+    if (!MARS.hitObstacle(pos.x, nz, bodyR, opts) && !cross(pos.x, nz)) { pos.z = nz; return true; }
     var o = MARS.hitObstacle(nx, nz, bodyR, opts);
     if (o) {
       var ox = nx - o.x, oz = nz - o.z;
       var od = Math.hypot(ox, oz) || 0.001;
       var orad = (o.r != null ? o.r : 1.05) + bodyR + 0.02;
       var px = o.x + ox / od * orad, pz = o.z + oz / od * orad;
-      if (!MARS.hitObstacle(px, pz, bodyR, opts)) { pos.x = px; pos.z = pz; return true; }
+      if (!MARS.hitObstacle(px, pz, bodyR, opts) && !cross(px, pz)) { pos.x = px; pos.z = pz; return true; }
     }
     return false;
+  };
+
+  /* ============================================================
+   * 内外分界(增压区)碰撞 —— 修复「附身驾驶穿走廊管壁/穹壳」
+   * 此前 hitObstacle 只有家具圈/门圈/实体:穹顶壳与走廊管壁从
+   * 没进过任何碰撞注册表,巡逻靠路点不出界、看不出来;附身驾驶
+   * (possessStep,与巡逻共用 moveActor)却能径直穿走廊管壁到
+   * 室外(用户实测:附身狗从走廊穿墙出去;气阀外门反而挡得住,
+   * 因为门圈存在且外门对宠物永久封锁)。
+   * 现在把增压区做成显式区域 regionInside:穹顶圆(ZONES.circles
+   * 还原到壳面 R-0.25)+ 走廊条带(MARS.TUBES,半宽 1.35)+ 主
+   * 气闸条带(止于外门)+ 维护间条带/盒(ZONES.regionStrips /
+   * regionBoxes,facilities.js 登记)。条带用「限长胶囊」:端点
+   * 外延 ≤0.35m,保证区域止于门面、翻转点落在门旁。
+   * crossBlocked:一步之内区域归属翻转(内→外或外→内),就必须
+   * 落在某扇「对该移动者可通行」的门 1.35m 内(门已开 ≥0.5,
+   * 或正是 passDoor 放行的那扇;外门对宠物永不算可通行),否
+   * 则挡下。于是任何实体——巡逻/AI/附身驾驶——都只能经门
+   * 进出增压区,管壁与穹壳再无缺口。FPV 漫游在 main.js 里也
+   * 调用同一 crossBlocked,口径一致。
+   * ============================================================ */
+  function stripInside(x, z, s, hw) {
+    var vx = s.bx - s.ax, vz = s.bz - s.az;
+    var L = Math.hypot(vx, vz), L2 = L * L;
+    var t = ((x - s.ax) * vx + (z - s.az) * vz) / L2;
+    var tc = MARS.clamp(t, 0, 1);
+    if (Math.abs(t - tc) * L > 0.35) return false;
+    var px = s.ax + vx * tc, pz = s.az + vz * tc;
+    return (x - px) * (x - px) + (z - pz) * (z - pz) < hw * hw;
+  }
+  MARS.regionInside = function (x, z) {
+    var Z = MARS.ZONES;
+    if (!Z) return false;
+    var i, dx, dz;
+    for (i = 0; i < Z.circles.length; i++) {
+      var c = Z.circles[i], rr = c.r + 0.45;   // ZONES 圆是 R-0.7 的可行走圆,还原到壳面 R-0.25
+      dx = x - c.x; dz = z - c.z;
+      if (dx * dx + dz * dz < rr * rr) return true;
+    }
+    var T = MARS.TUBES || [];
+    for (i = 0; i < T.length; i++) if (stripInside(x, z, T[i], 1.35)) return true;
+    if (stripInside(x, z, { ax: 0, az: 8.8, bx: 0, bz: 14.15 }, 2.05)) return true;   // 主气闸筒(止于外门 z=14.15)
+    var rs = Z.regionStrips || [];
+    for (i = 0; i < rs.length; i++) if (stripInside(x, z, rs[i], rs[i].hw)) return true;
+    var rb = Z.regionBoxes || [];
+    for (i = 0; i < rb.length; i++) {
+      var b = rb[i];
+      dx = x - b.cx; dz = z - b.cz;
+      var lx = dx * b.cos - dz * b.sin;
+      var lz = dx * b.sin + dz * b.cos;
+      if (Math.abs(lx) < b.hw && Math.abs(lz) < b.hd) return true;
+    }
+    return false;
+  };
+  MARS.crossBlocked = function (x0, z0, x1, z1, opts) {
+    var Z = MARS.ZONES;
+    if (!Z) return false;
+    if (MARS.regionInside(x0, z0) === MARS.regionInside(x1, z1)) return false;
+    var kind = (opts && opts.kind) || 'person';
+    var doors = Z.doors || [];
+    var mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+    for (var i = 0; i < doors.length; i++) {
+      var d = doors[i];
+      var pass = (opts && opts.passDoor === d) ||
+        (d.open >= 0.5 && !(d.kind === 'outer' && kind === 'pet'));
+      if (!pass) continue;
+      var dx = mx - d.x, dz = mz - d.z;
+      if (dx * dx + dz * dz < 1.35 * 1.35) return false;
+      dx = x1 - d.x; dz = z1 - d.z;
+      if (dx * dx + dz * dz < 1.35 * 1.35) return false;
+    }
+    return true;
   };
   /* 是否在基地增压区内(任一穹顶圆 / 拱廊 / 气闸通道内)——
    * EVA 进舱后脚底高度从地形切到室内地板用 */

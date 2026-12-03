@@ -342,14 +342,51 @@
     return toTexture(c);
   })();
 
-  /* ---- 尘土粒子 sprite ---- */
+  /* ---- 尘土粒子 sprite(细粒沙尘)----
+   * 不再是平滑的径向渐变圆团(单颗看着像棉絮):上百颗微粒抱成
+   * 一簇,边缘参差、内部疏密不均 —— 单颗是砂砾感,成片是扬尘 */
   T.dustSprite = (function () {
-    var c = canvas(32), g = c.getContext('2d');
-    var grad = g.createRadialGradient(16, 16, 1, 16, 16, 15);
-    grad.addColorStop(0, 'rgba(220,160,120,.9)');
-    grad.addColorStop(0.6, 'rgba(190,130,90,.4)');
-    grad.addColorStop(1, 'rgba(190,130,90,0)');
-    g.fillStyle = grad; g.fillRect(0, 0, 32, 32);
+    var c = canvas(64), g = c.getContext('2d');
+    for (var i = 0; i < 140; i++) {
+      var a = Math.random() * Math.PI * 2;
+      var r = Math.pow(Math.random(), 0.62) * 25;
+      var x = 32 + Math.cos(a) * r, y = 32 + Math.sin(a) * r * 0.94;
+      var s = 0.7 + Math.random() * 1.8;
+      g.fillStyle = 'rgba(255,236,214,' + (0.22 + Math.random() * 0.62).toFixed(2) + ')';
+      g.fillRect(x, y, s, s * (0.55 + Math.random() * 0.8));
+    }
+    return toTexture(c);
+  })();
+
+  /* ---- 风沙流纹 sprite(环境风沙层专用)----
+   * 数道横向拉长的薄雾带:两端收尖、上下参差、带间夹细粒 ——
+   * 随风平流时呈条纹/雾状流动,而不是一团团圆滚滚的棉花球 */
+  T.dustStreak = (function () {
+    var c = canvas(128), g = c.getContext('2d');
+    for (var i = 0; i < 7; i++) {
+      var y0 = 20 + Math.random() * 88;
+      var len = 72 + Math.random() * 52;
+      var x0 = 64 - len / 2 + (Math.random() * 16 - 8);
+      var th = 2.2 + Math.random() * 5.5;
+      var grad = g.createLinearGradient(x0, 0, x0 + len, 0);
+      grad.addColorStop(0, 'rgba(255,233,206,0)');
+      grad.addColorStop(0.22, 'rgba(255,233,206,.30)');
+      grad.addColorStop(0.58, 'rgba(255,233,206,.46)');
+      grad.addColorStop(1, 'rgba(255,233,206,0)');
+      g.fillStyle = grad;
+      for (var k = 0; k < 3; k++) {
+        g.globalAlpha = 0.55 - k * 0.15;
+        var hh = th * (1 + k * 0.9);
+        g.fillRect(x0, y0 - hh / 2, len, hh);
+      }
+      g.globalAlpha = 1;
+    }
+    for (var j = 0; j < 46; j++) {
+      var sx = 14 + Math.random() * 100, sy = 18 + Math.random() * 92;
+      var ss = 0.7 + Math.random() * 1.6;
+      g.fillStyle = 'rgba(255,236,214,' + (0.2 + Math.random() * 0.5).toFixed(2) + ')';
+      g.fillRect(sx, sy, ss, ss * 0.6);
+    }
     return toTexture(c);
   })();
 
