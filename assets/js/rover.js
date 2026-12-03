@@ -5,9 +5,12 @@
  *   (敞盖装补给箱/氧气瓶/备件)+ 可开合驾驶门 + 完整座舱
  *   (双座椅/后排长椅/线控轭式方向盘/中控大屏)。
  *   座舱段是真空心的(地板+门槛+隔板拼装,不是实心挤出),
- *   驾驶员宇航员驻守车旁,会自己走过来开门上车、屈膝坐进
- *   驾驶位做巡逻预检(屏幕点亮、灯带增亮、方向盘微转),
- *   坐一阵再下车关门归位。点击车身/驾驶员 → 专属卡片;
+ *   驾驶员宇航员开着它跑巡查环线:主着陆场 → ISRU → 备用
+ *   着陆场 → 通信站 → 制氧站 → 水回收厂 → 能源区 → 维修
+ *   车间 → 回停车位;每站停车下车步行巡查一圈再上车赶往
+ *   下一站(旧版只在原地反复上下车做预检,已改)。驾驶员可
+ *   附身(站名 rover):他在车上时 WASD/鼠标直接开车,他在
+ *   车下时 WASD 驾驶他本人步行。点击车身/驾驶员 → 专属卡片;
  *   点驾驶员还会触发随机台词(见 config.js DIALOGUES.rover)。
  * 局部坐标:+X 车头 / ±Z 两侧 / Y 上;整车停在 (-24,25) 车头朝北,
  * 驾驶侧(+Z 局部)朝东向基地,方便驾驶员从基地一侧上车。
@@ -274,9 +277,27 @@
     group.rotation.y = Math.PI / 2;   // 车头朝北,驾驶侧(+Z 局部)朝东向基地
     group.updateMatrixWorld(true);
     function localPt(x, y, z) { return group.localToWorld(new THREE.Vector3(x, y, z)); }
-    var SEAT_POS = localPt(0.36, 0.09, 0.52);       // 驾驶位坐姿原点(髋高对齐椅面)
-    var DOOR_POS = localPt(0.50, 0, 1.03); DOOR_POS.x += 1.10; DOOR_POS.z -= 0.20; DOOR_POS.y = ground;
-    var STAND_POS = new THREE.Vector3(PX + 2.65, ground, PZ + 1.6);
+    /* 关键点按当前车姿实时换算(车会开走,出厂快照作废):
+       驾驶侧(+Z 局部)的世界方向 side=(sinθ, cosθ),车头方向
+       fwd=(cosθ, −sinθ);老家 θ=π/2 时与原固定值逐项吻合
+       (DOOR≈(-21.85,24.3),STAND≈(-21.35,26.6)) */
+    function seatPos() { group.updateMatrixWorld(true); return localPt(0.36, 0.09, 0.52); }
+    function doorPos() {
+      group.updateMatrixWorld(true);
+      var p = localPt(0.50, 0, 1.03), th = group.rotation.y;
+      p.x += Math.sin(th) * 1.12 + Math.cos(th) * 0.20;
+      p.z += Math.cos(th) * 1.12 - Math.sin(th) * 0.20;
+      p.y = MARS.terrainHeight(p.x, p.z);
+      return p;
+    }
+    function standPos() {
+      var p = doorPos(), th = group.rotation.y;
+      p.x += Math.sin(th) * 0.5 - Math.cos(th) * 2.3;
+      p.z += Math.cos(th) * 0.5 + Math.sin(th) * 2.3;
+      p.y = MARS.terrainHeight(p.x, p.z);
+      return p;
+    }
+    var STAND_POS = standPos();
 
     /* ================= 驾驶员宇航员(白色 EVA 服,面朝局部 -Z,整体 0.92) ================= */
     var fig = new THREE.Group();
@@ -353,13 +374,40 @@
       fig.position.copy(STAND_POS);
       fig.rotation.y = 1.03;
     })();
+    /* 附身注册:驾驶员登记进 creatures 表(main.js ENT_DEF.rover
+       以 obj='driver' 找到他),头部锚点供第一视角相机贴合 */
+    fig.userData.head = drv.head;
+    if (MARS.creatures) MARS.creatures.driver = fig;
+    /* 实体碰撞登记:其他移动实体(EVA 巡逻终点就在车旁)不穿他身 */
+    if (MARS.entityBodies) MARS.entityBodies.push({ p: fig.position, r: 0.30 });
 
-    /* ================= 上车/下车状态机 ================= */
+    /* ================= 巡查环线 =================
+     * 每站:停车点(x,z)+ 停车朝向 head(表达式按「车头指向目标」
+     * 现算,θ 满足 fwd=(cosθ,−sinθ))+ 途中经点 via + 下车巡查
+     * 点列 inspect[x,z,注视x,注视z,停留秒]。路线逐段用真实
+     * 设施/穹顶坐标验算过净空(穹顶 R8.5+车宽余量 ≥10.6m),
+     * 另有 collideTruck 兜底推离,不会穿穹顶/设施 */
+    var STOPS = [
+      { x: -42, z: 44, head: Math.atan2(-6, -10), via: [[-34, 38]], inspect: [[-46, 47, -52, 50, 3], [-40, 49, -52, 50, 2.5]] },          // 主着陆场瞭望点
+      { x: -33, z: 51, head: Math.atan2(-5, -5), via: [[-38, 50]], inspect: [[-36, 54, -38, 56, 3], [-30, 55, -38, 56, 2.5]] },           // ISRU 燃料工厂
+      { x: 36, z: 58, head: Math.atan2(-9, -5), via: [[-6, 58], [24, 60]], inspect: [[33, 62, 31, 67, 3], [40, 63, 31, 67, 2.5]] },      // 备用着陆场
+      { x: 33, z: 24, head: Math.atan2(7, 1), via: [[38, 40]], inspect: [[31, 20, 34, 17, 3], [36, 21, 34, 17, 2.5]] },                   // 深空通信站
+      { x: 30, z: -34, head: Math.atan2(5.5, -8), via: [[40, -4], [39, -22]], inspect: [[26, -37, 22, -39.5, 3], [32, -38, 22, -39.5, 2.5]] }, // 制氧站(东绕实验室/温室,逐段验算净空 ≥10.6)
+      { x: 34, z: -46, head: Math.atan2(6, -8), via: [[36, -40]], inspect: [[30, -49, 26, -52, 3], [35, -51, 26, -52, 2.5]] },           // 水回收厂
+      { x: -20, z: -45, head: Math.atan2(6, -10), via: [[16, -48], [-2, -47.5], [-14, -46]], inspect: [[-25, -48, -30, -51, 3], [-18, -49, -30, -51, 2.5]] }, // 能源区·太阳能阵列(南绕影院,避储能阵列)
+      { x: -41, z: -5, head: Math.atan2(-3, -5), via: [[-38, -30], [-46, -14]], inspect: [[-44, -4, -46, -2, 3], [-38, -2, -46, -2, 2.5]] }, // 维修车间(西绕运动馆)
+      { x: -24, z: 25, head: Math.PI / 2, via: [[-38, 10], [-32, 20]], inspect: [] }                                                        // 回家·停车位
+    ];
+
+    /* ================= 上车/下车/巡游状态机 ================= */
     var S = {
       state: 'idle', t: 0, dur: 0, next: 'idle',
       door: 0, doorTgt: 0, seatedK: 0,
       phase: 0, yaw: 1.03, moving: false,
-      from: new THREE.Vector3(), to: new THREE.Vector3(), yFrom: 0, yTo: 0
+      from: new THREE.Vector3(), to: new THREE.Vector3(), yFrom: 0, yTo: 0,
+      head: Math.PI / 2, speed: 0, spin: 0, steerVis: 0,
+      inCar: false, stopIdx: STOPS.length - 1, route: [], ri: 0,
+      plan: 'rest', inspIdx: 0, inspDur: 0, faceX: 0, faceZ: 0, wasPoss: false
     };
     var POSE = {
       stand: { thigh: 0, knee: 0, shL: 0.10, elL: 0.15, shR: 0.10, elR: 0.15 },
@@ -381,27 +429,148 @@
       S.yaw += d * Math.min(1, dt * (rate || 4));
       fig.rotation.y = S.yaw;
     }
-    var YAW_DOOR = Math.PI / 2;      // 车门旁面向车身(-X 世界)
-    var YAW_SEAT = 0;                // 坐进驾驶位面向车头(-Z 世界)
+    /* 驾驶员朝向随车姿走:门边面向车身 = 车体 θ;坐姿面向车头 = θ−π/2
+       (老家 θ=π/2 时分别回到旧值 π/2 与 0) */
+    function doorYaw() { return group.rotation.y; }
+    function seatYaw() { return group.rotation.y - Math.PI / 2; }
     var YAW_STAND = 1.03;
+
+    /* 车体碰撞兜底:穹顶圆(半径+3.0)+ 高障碍(半径+1.6)推离,
+       路线本身已验净空,这里只防万一,不让车穿穹顶/设施 */
+    function collideTruck(px, pz) {
+      var Z = MARS.ZONES, i, dx, dz, d, min, c, o;
+      if (Z) {
+        for (i = 0; i < Z.circles.length; i++) {
+          c = Z.circles[i]; min = c.r + 3.0;
+          dx = px - c.x; dz = pz - c.z; d = Math.hypot(dx, dz);
+          if (d < min && d > 0.001) { px = c.x + dx / d * min; pz = c.z + dz / d * min; }
+        }
+        for (i = 0; i < Z.obstacles.length; i++) {
+          o = Z.obstacles[i]; if (o.h < 0.8) continue;
+          min = o.r + 1.6;
+          dx = px - o.x; dz = pz - o.z; d = Math.hypot(dx, dz);
+          if (d < min && d > 0.001) { px = o.x + dx / d * min; pz = o.z + dz / d * min; }
+        }
+      }
+      return [px, pz];
+    }
+    /* 驾驶员与座位刚性贴合(行车/对正/附身开车共用) */
+    function glueDriver() {
+      fig.position.copy(seatPos());
+      S.yaw = S.head - Math.PI / 2;
+      fig.rotation.y = S.yaw;
+    }
+    /* 行车一帧:向 desHead 转向、以 tgtSpeed 行驶;贴地随坡俯仰
+       侧倾、轮滚动(前进 rotation.z 递减,推导同轮式机器人一节:
+       车头 +X、轮轴 Z,前进时轮顶须向 +X 滚)、前轮转向可视 */
+    function truckStep(dt, tgtSpeed, desHead) {
+      var dA = Math.atan2(Math.sin(desHead - S.head), Math.cos(desHead - S.head));
+      var turnCap = 0.30 + S.speed * 0.16;
+      S.head += MARS.clamp(dA, -turnCap * dt, turnCap * dt);
+      S.speed += MARS.clamp(tgtSpeed - S.speed, -3.2 * dt, 1.3 * dt);
+      if (tgtSpeed === 0 && S.speed < 0.005) S.speed = 0;
+      group.rotation.y = S.head;
+      var nx = group.position.x + Math.cos(S.head) * S.speed * dt;
+      var nz = group.position.z - Math.sin(S.head) * S.speed * dt;
+      var cp = collideTruck(nx, nz);
+      var moved = Math.hypot(cp[0] - group.position.x, cp[1] - group.position.z);
+      group.position.x = cp[0]; group.position.z = cp[1];
+      var fx = Math.cos(S.head), fz = -Math.sin(S.head);
+      var sx = Math.sin(S.head), sz = Math.cos(S.head);
+      var hC = MARS.terrainHeight(cp[0], cp[1]);
+      var hF = MARS.terrainHeight(cp[0] + fx * 1.7, cp[1] + fz * 1.7);
+      var hB = MARS.terrainHeight(cp[0] - fx * 1.7, cp[1] - fz * 1.7);
+      var hS1 = MARS.terrainHeight(cp[0] + sx * 1.06, cp[1] + sz * 1.06);
+      var hS2 = MARS.terrainHeight(cp[0] - sx * 1.06, cp[1] - sz * 1.06);
+      group.position.y += (hC - group.position.y) * Math.min(1, dt * 7);
+      group.rotation.z = MARS.clamp(Math.atan2(hF - hB, 3.4), -0.13, 0.13);
+      group.rotation.x = MARS.clamp(-Math.atan2(hS1 - hS2, 2.12), -0.11, 0.11);
+      S.spin -= moved / 0.55;
+      S.steerVis += (MARS.clamp(dA, -0.42, 0.42) - S.steerVis) * Math.min(1, dt * 5);
+      for (var wi = 0; wi < rover.wheels.length; wi++) {
+        rover.wheels[wi].rotation.z = S.spin;
+        if (wi < 2) rover.wheels[wi].rotation.y = S.steerVis;
+      }
+      glueDriver();
+      S.moving = S.speed > 0.15;
+    }
+    function startDriveLeg() {
+      S.stopIdx = (S.stopIdx + 1) % STOPS.length;
+      var stop = STOPS[S.stopIdx];
+      S.route = [];
+      for (var i = 0; i < stop.via.length; i++) S.route.push(stop.via[i]);
+      S.route.push([stop.x, stop.z]);
+      S.ri = 0;
+      setState('drive', 0);
+    }
+    function walkDur(to) {
+      var d = Math.hypot(to.x - fig.position.x, to.z - fig.position.z);
+      return MARS.clamp(d / 1.15, 0.9, 30);
+    }
+    function beginInspect() {
+      var stop = STOPS[S.stopIdx];
+      if (S.inspIdx >= stop.inspect.length) {
+        var dp = doorPos();
+        startMove(dp, walkDur(dp), 'reach');
+        return;
+      }
+      var pt = stop.inspect[S.inspIdx];
+      S.faceX = pt[2]; S.faceZ = pt[3]; S.inspDur = pt[4];
+      var tp = new THREE.Vector3(pt[0], MARS.terrainHeight(pt[0], pt[1]), pt[1]);
+      startMove(tp, walkDur(tp), 'inspPause');
+    }
 
     rover.update = function (dt, t) {
       /* 视锥活动门:视野外 / 80 m 外整车冻结(车灯/车身/行进/载人
-       * 流程全停),回到视野内从冻结处续行 */
-      if (MARS.actorGate && !MARS.actorGate('rover', group.position, 2.5, 80)) return;
+       * 流程全停),回到视野内从冻结处续行;被附身时豁免(操控者
+       * 的相机就贴在他头上,不能冻住) */
+      var POSD = MARS.possessKey === 'driver';
+      if (!POSD && MARS.actorGate && !MARS.actorGate('rover', group.position, 2.5, 80)) return;
       var s = Math.sin(t * 4);
       lightR.material.color.setRGB(1, 0.22 + 0.1 * s, 0.16);
       lightB.material.color.setRGB(0.22 + 0.1 * -s, 0.42, 1);
-      group.position.y = ground + Math.max(0, Math.sin((t * 2.2) % (Math.PI * 2))) * 0.006 +
+      group.position.y = MARS.terrainHeight(group.position.x, group.position.z) + Math.max(0, Math.sin((t * 2.2) % (Math.PI * 2))) * 0.006 +
         Math.sin(t * 18) * 0.003 - S.seatedK * 0.015;   // 怠速微颤 + 坐人后车身微沉
 
       S.t += dt;
       S.moving = false;
+      if (POSD) {
+        /* ---- 附身接管:自主巡游冻结。在车上 → WASD/鼠标方向
+           直接开车(朝操控者给的方向转向行驶,松键刹停);在车
+           下 → WASD 驾驶他本人步行(共用碰撞)。退出附身后的
+           交还见下方 wasPoss 边沿 ---- */
+        S.wasPoss = true;
+        var PD = MARS.possessDrive || { x: 0, z: 0 };
+        var pdMag = Math.hypot(PD.x || 0, PD.z || 0);
+        if (S.inCar) {
+          poseTgt = POSE.drive; S.doorTgt = 0;
+          if (pdMag > 0.08) truckStep(dt, 4.2 * Math.min(1, pdMag), Math.atan2(-PD.z, PD.x));
+          else truckStep(dt, 0, S.head);
+        } else {
+          poseTgt = POSE.stand;
+          if (pdMag > 0.08) {
+            var opx = fig.position.x, opz = fig.position.z;
+            MARS.moveActor(fig.position, PD.x * 1.55 * dt, PD.z * 1.55 * dt, MARS.BODY_R.person, { kind: 'person' });
+            var omd = Math.hypot(fig.position.x - opx, fig.position.z - opz);
+            S.phase += omd * Math.PI / 0.55;
+            S.moving = omd > 0.0001;
+            fig.position.y = MARS.terrainHeight(fig.position.x, fig.position.z) + (S.moving ? Math.abs(Math.sin(S.phase)) * 0.03 : 0);
+            faceYaw(Math.atan2(-PD.x, -PD.z), dt, 6);
+          }
+        }
+      } else {
+      if (S.wasPoss) {
+        /* 交还:在车上 → 坐稳后巡游状态机从当前站继续;在车下
+           → 自己走回车边、上车、继续巡游(不瞬移) */
+        S.wasPoss = false;
+        if (S.inCar) setState('seated', 1.4);
+        else { var rdp = doorPos(); startMove(rdp, walkDur(rdp), 'reach'); }
+      }
       switch (S.state) {
         case 'idle':
           poseTgt = POSE.stand; S.doorTgt = 0;
           faceYaw(YAW_STAND + Math.sin(t * 0.35) * 0.14, dt, 2);
-          if (S.t > 9) startMove(DOOR_POS, 2.6, 'reach');
+          if (S.t > 10) { var idp = doorPos(); startMove(idp, walkDur(idp), 'reach'); }
           break;
         case 'move': {
           var k = Math.min(1, S.t / S.dur);
@@ -419,16 +588,25 @@
           }
           if (k >= 1) {
             if (S.next === 'reach') setState('reach', 1.15);
+            else if (S.next === 'inspPause') setState('inspPause', S.inspDur);
+            else if (S.next === 'inspStart') beginInspect();
             else setState('idle', 0);
           }
           break;
         }
+        case 'inspPause':
+          /* 巡查点停留:站定注视被巡查的设施 */
+          poseTgt = POSE.stand; S.doorTgt = 0;
+          faceYaw(Math.atan2(-(S.faceX - fig.position.x), -(S.faceZ - fig.position.z)), dt, 4);
+          if (S.t > S.dur) { S.inspIdx++; beginInspect(); }
+          break;
         case 'reach':
           poseTgt = POSE.reach; S.doorTgt = 1;
-          faceYaw(YAW_DOOR, dt, 5);
+          faceYaw(doorYaw(), dt, 5);
           if (S.t > S.dur) {
-            S.from.copy(fig.position); S.to.copy(SEAT_POS);
-            S.yFrom = fig.position.y; S.yTo = SEAT_POS.y;
+            var esp = seatPos();
+            S.from.copy(fig.position); S.to.copy(esp);
+            S.yFrom = fig.position.y; S.yTo = esp.y;
             setState('enter', 1.7);
           }
           break;
@@ -439,22 +617,53 @@
           fig.position.y = S.yFrom + (S.yTo - S.yFrom) * e2;
           poseTgt = POSE.sit;
           S.seatedK = e2;
-          faceYaw(YAW_SEAT, dt, 3.2);
-          if (k2 >= 1) setState('seated', 15);
+          faceYaw(seatYaw(), dt, 3.2);
+          if (k2 >= 1) { S.inCar = true; setState('seated', 1.6); }
           break;
         }
         case 'seated':
           poseTgt = POSE.drive;
           S.doorTgt = S.t < 1.2 ? 1 : 0;      // 坐稳后顺手关门
           S.seatedK = Math.min(1, S.seatedK + dt * 2);
-          faceYaw(YAW_SEAT + Math.sin(t * 0.45) * 0.10, dt, 2);
-          if (S.t > S.dur) setState('prepExit', 1.0);
+          faceYaw(seatYaw() + Math.sin(t * 0.45) * 0.10, dt, 2);
+          glueDriver();
+          if (S.t > S.dur) startDriveLeg();   // 通电预检毕 → 出发去下一站
           break;
+        case 'drive': {
+          poseTgt = POSE.drive; S.doorTgt = 0;
+          var rt = S.route[S.ri];
+          if (!rt) { setState('align', 0); break; }
+          var tdx = rt[0] - group.position.x, tdz = rt[1] - group.position.z;
+          var tdd = Math.hypot(tdx, tdz);
+          var isFin = S.ri === S.route.length - 1;
+          if (tdd < (isFin ? 0.45 : 2.3)) { S.ri++; break; }
+          var desH = Math.atan2(-tdz, tdx);
+          var dAh = Math.atan2(Math.sin(desH - S.head), Math.cos(desH - S.head));
+          var tgtS = isFin ? MARS.clamp(tdd * 0.45, 0.25, 3.4) : 3.4;
+          tgtS *= MARS.clamp(1.25 - Math.abs(dAh), 0.3, 1);   // 弯急自动收速
+          truckStep(dt, tgtS, desH);
+          break;
+        }
+        case 'align': {
+          /* 到站:原地把车头对正本站朝向,刹停后下车 */
+          poseTgt = POSE.drive; S.doorTgt = 0;
+          var stopA = STOPS[S.stopIdx];
+          truckStep(dt, 0, stopA.head);
+          var dAa = Math.atan2(Math.sin(stopA.head - S.head), Math.cos(stopA.head - S.head));
+          if (Math.abs(dAa) < 0.04 && S.speed < 0.05 && S.t > 0.6) {
+            S.plan = stopA.inspect.length ? 'inspect' : 'rest';
+            S.inspIdx = 0;
+            setState('prepExit', 1.0);
+          }
+          break;
+        }
         case 'prepExit':
           S.doorTgt = 1;
+          glueDriver();
           if (S.t > S.dur) {
-            S.from.copy(fig.position); S.to.copy(DOOR_POS);
-            S.yFrom = fig.position.y; S.yTo = DOOR_POS.y;
+            var pdpx = doorPos();
+            S.from.copy(fig.position); S.to.copy(pdpx);
+            S.yFrom = fig.position.y; S.yTo = pdpx.y;
             setState('exit', 1.7);
           }
           break;
@@ -465,17 +674,26 @@
           fig.position.y = S.yFrom + (S.yTo - S.yFrom) * e3;
           poseTgt = k3 > 0.55 ? POSE.stand : POSE.sit;
           S.seatedK = 1 - e3;
-          faceYaw(YAW_DOOR, dt, 3.2);
-          if (k3 >= 1) setState('closeDoor', 1.05);
+          faceYaw(doorYaw(), dt, 3.2);
+          if (k3 >= 1) { S.inCar = false; setState('closeDoor', 1.05); }
           break;
         }
         case 'closeDoor':
           poseTgt = POSE.reach; S.doorTgt = 0;
-          faceYaw(YAW_DOOR, dt, 5);
-          if (S.t > S.dur) startMove(STAND_POS, 2.6, 'idle');
+          faceYaw(doorYaw(), dt, 5);
+          if (S.t > S.dur) { var sdp = standPos(); startMove(sdp, walkDur(sdp), S.plan === 'inspect' ? 'inspStart' : 'idle'); }
           break;
         default:
           setState('idle', 0);
+      }
+      }
+      /* 非行车状态:车身坡度角/前轮转角缓回正 */
+      if (S.state !== 'drive' && S.state !== 'align' && !(POSD && S.inCar)) {
+        group.rotation.x *= Math.max(0, 1 - dt * 3);
+        group.rotation.z *= Math.max(0, 1 - dt * 3);
+        S.steerVis *= Math.max(0, 1 - dt * 4);
+        if (rover.wheels[0]) rover.wheels[0].rotation.y = S.steerVis;
+        if (rover.wheels[1]) rover.wheels[1].rotation.y = S.steerVis;
       }
 
       /* 车门开合 + 通电预检联动(屏幕/灯带增亮、方向盘微转) */
@@ -483,7 +701,9 @@
       doorDriver.rotation.y = S.door * 0.95;
       scrMat.color.setScalar(0.35 + S.seatedK * 0.75);
       mHead.color.setRGB(0.72 + 0.45 * S.seatedK, 0.78 + 0.45 * S.seatedK, 0.85 + 0.5 * S.seatedK);
-      yoke.rotation.x = Math.sin(t * 0.5) * 0.28 * S.seatedK;
+      yoke.rotation.x = (S.state === 'drive' || S.state === 'align' || (POSD && S.inCar))
+        ? S.steerVis * 0.9
+        : Math.sin(t * 0.5) * 0.28 * S.seatedK;
       /* 关节姿态混合 + 步行摆动叠加 */
       var blend = Math.min(1, dt * 5.5);
       for (var key in cur) cur[key] += (poseTgt[key] - cur[key]) * blend;

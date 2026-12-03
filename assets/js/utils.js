@@ -76,6 +76,19 @@
     { x: 31, z: 67, r: 15, h: 1.10 },     // 备用着陆场(随主台同向量外移,保持相对布局)
     { x: -38, z: 56, r: 12, h: 3.10 }     // ISRU 燃料工厂(主着陆场东侧)
   ];
+  /* 基地整平的「柔和压平系数」(0=全平,1=原始地形):
+   * 过渡带从旧版的 40→62 拉长到 40→108(smootherstep 缓坡),
+   * 边界再叠一层低频噪声起伏(±13m,38m 内淡入为 0),圆心土坎
+   * 变成不规则的缓坡裙边。mars.js 的顶点色压实土色渐变与
+   * drone/巡逻/步行采样共用此函数,几何与颜色边缘同源 */
+  MARS.baseFlatFactor = function (x, z) {
+    var dist = Math.sqrt(x * x + z * z);
+    if (dist <= 40) return 0;
+    var wob = (MARS.fbm(x * 0.018 + 31, z * 0.018 - 17, 2) - 0.5) * 26
+      * MARS.smoothstep(38, 70, dist);
+    var t = MARS.clamp((dist + wob - 40) / 68, 0, 1);
+    return t * t * t * (t * (t * 6 - 15) + 10);   // smootherstep
+  };
   MARS.terrainHeight = function (x, z) {
     // 基础起伏
     var h = MARS.fbm(x * 0.021 + 10, z * 0.021 - 4, 4) * 9 - 3.2;
@@ -83,8 +96,13 @@
     // 边缘抬升（视觉收边，像起伏丘陵）
     var dist = Math.sqrt(x * x + z * z);
     if (dist > 92) h += (dist - 92) * 0.16;
-    // 中心压平（穹顶集群 ±35 + 外部设施所在，半径 40 内全平）
-    var flat = MARS.smoothstep(40, 62, dist); // 0 at center → 1 far
+    /* 中心压平:48m 内与旧版 smoothstep(40,62) 严格一致(全部
+     * 穹顶/固定设施的地面高度一寸不变);48→75m 渐变到柔和压平
+     * 系数——土坎被拉成缓坡裙边,俯瞰不再像一张方毯铺在地表上。
+     * 48m 外的设施(南带能源/水区、岩石、巡逻路径)都逐点采样
+     * 本函数,高度变化自动跟随,不会悬空也不会沉地 */
+    var flatOld = MARS.smoothstep(40, 62, dist);
+    var flat = flatOld + (MARS.baseFlatFactor(x, z) - flatOld) * MARS.smoothstep(48, 75, dist);
     h *= flat;
     // 陨石坑
     for (var i = 0; i < CRATERS.length; i++) {

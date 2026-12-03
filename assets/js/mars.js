@@ -36,6 +36,7 @@
         new THREE.Color(0xdd9660)
       ];
       var LIFT = new THREE.Color(0xffffff);   // 实拍地表照片作 map 时,顶点色只做大尺度明暗/色差,需提亮去饱和防双重压暗
+      var DUST = new THREE.Color(0xc9a684);   // 压实土色(基地整平区顶点色渐变目标)
       for (var i = 0; i < pos.count; i++) {
         var x = pos.getX(i), z = pos.getZ(i);
         var h = MARS.terrainHeight(x, z);
@@ -53,6 +54,12 @@
         var rip = Math.sin(x * 0.52 + MARS.fbm(x * 0.045, z * 0.045, 2) * 10.0) * 0.6
           + Math.sin(z * 0.31 + x * 0.14) * 0.4;
         var det = 1 + rip * 0.055 + (rng() - 0.5) * 0.05;
+        /* 基地压实土色:整平区略偏灰亮(碾压过的月壤感),按
+           baseFlatFactor(与几何整平同源、带噪声边缘)渐隐到
+           野外土色——俯瞰时基地像「整理过的地面」而不是一块
+           边界分明的毯子 */
+        var bfF = MARS.baseFlatFactor ? MARS.baseFlatFactor(x, z) : 1;
+        if (bfF < 1) c.lerp(DUST, 0.13 * (1 - bfF));
         colors[i * 3] = c.r * det;
         colors[i * 3 + 1] = c.g * det;
         colors[i * 3 + 2] = c.b * det;

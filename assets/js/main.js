@@ -687,6 +687,7 @@
       robot:    { obj: 'robot',  name: 'BOOPER · 家政机器人', eye: 0.74, fwd: 0.26, flip: false, move: true,  head: function () { return creatures.robotHead; } },
       dog:      { obj: 'dog',    name: '火星狗',              eye: 0.55, fwd: 0.34, flip: true,  move: true,  head: function () { return creatures.dogHead; } },
       eva:      { obj: 'eva',    name: 'EVA 出舱宇航员',      eye: 1.55, fwd: 0.26, flip: true,  move: true,  head: function () { return creatures.eva.userData.head; } },
+      rover:    { obj: 'driver', name: '宇航员 · 巡逻车驾驶员', eye: 1.50, fwd: 0.26, flip: true,  move: true,  head: function () { return MARS.roverDriver ? MARS.roverDriver.userData.head : null; } },
       chef:     { obj: 'chef',   name: '阿铁 · 厨师机器人',   eye: 0.84, fwd: 0.26, flip: false, move: true,  head: function () { return creatures.chefHead; } },
       server:   { obj: 'server', name: '小跑 · 送餐机器人',   eye: 1.08, fwd: 0.26, flip: false, move: true,  head: function () { return creatures.serverHead; } }
     };

@@ -89,7 +89,7 @@
       /* ---------- 实体操作菜单(点选人/机器人弹出)----------
        * 人/机器人/狗被点选时先弹菜单:「进入第一视角」附身驾驶,
        * 或「查看卡片」走原有内容卡;设施类仍旧直接开卡。 */
-      var ENTITY_STATIONS = { astro1: 1, astro2: 1, astro3: 1, humanoid: 1, robot: 1, dog: 1, eva: 1, chef: 1, server: 1 };
+      var ENTITY_STATIONS = { astro1: 1, astro2: 1, astro3: 1, humanoid: 1, robot: 1, dog: 1, eva: 1, chef: 1, server: 1, rover: 1 };
       ui.entityMenu = $('#entityMenu');
       ui._menuStation = null;
       ui._menuData = null;
