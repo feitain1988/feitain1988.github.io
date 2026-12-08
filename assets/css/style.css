@@ -1216,3 +1216,129 @@ body.explore #marsClock {
     width: calc(100vw - 20px); max-width: calc(100vw - 20px); font-size: 12px;
   }
 }
+
+/* ---------------- 星空模式(sky.js:标注层 + 信息面板)---------------- */
+#skyLabels {
+  position: fixed; inset: 0; z-index: 19;
+  pointer-events: none; overflow: hidden;
+}
+.sky-label {
+  position: absolute; transform: translate(-50%, -140%);
+  pointer-events: none; white-space: nowrap;
+  font-family: var(--sans); line-height: 1.25;
+}
+.sky-body-label {
+  pointer-events: auto; cursor: pointer;
+  background: rgba(6, 14, 22, .78); color: #e6f3ff;
+  border: 1px solid rgba(116, 208, 238, .55); border-radius: 3px;
+  font-size: 12px; padding: 3px 8px;
+}
+.sky-body-label b { font-weight: 600; }
+.sky-body-label i { font-style: normal; font-family: var(--mono); font-size: 10.5px; color: #9fd0ff; margin-left: 5px; }
+.sky-body-label.earth { border-color: #7db8ff; box-shadow: 0 0 10px rgba(90, 160, 255, .45); color: #dceeff; }
+@media (hover: hover) and (pointer: fine) {
+  .sky-body-label:hover { border-color: #bfe8ff; background: rgba(10, 24, 38, .9); }
+}
+.sky-star-label {
+  font-size: 11px; color: rgba(210, 228, 245, .82);
+  text-shadow: 0 1px 4px #000, 0 0 6px #000;
+  transform: translate(-50%, -190%);
+}
+.sky-con-label {
+  font-size: 12.5px; letter-spacing: .28em; color: rgba(150, 190, 230, .75);
+  text-shadow: 0 1px 5px #000;
+  transform: translate(-50%, -50%);
+}
+.sky-dir-label {
+  font-size: 13px; color: rgba(255, 217, 138, .8);
+  text-shadow: 0 1px 4px #000;
+  transform: translate(-50%, -50%);
+}
+
+.sky-panel {
+  position: fixed; z-index: 26;
+  right: 12px; top: calc(188px + env(safe-area-inset-top));
+  width: 302px; max-height: calc(100vh - 300px - env(safe-area-inset-top));
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+  background: rgba(5, 9, 15, .9); color: #d7e6f2;
+  border: 1px solid #1e3442; border-radius: 6px;
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .55);
+  padding: 10px 12px 12px;
+  opacity: 0; pointer-events: none; transform: translateY(6px);
+  transition: opacity .3s, transform .3s;
+}
+.sky-panel.on { opacity: 1; pointer-events: auto; transform: none; }
+.sky-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  border-bottom: 1px solid #16242e; padding-bottom: 8px; margin-bottom: 8px;
+}
+.sky-title {
+  font-family: var(--mono); font-size: 11.5px; letter-spacing: .18em; color: #8fd8f0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.sky-now { font-size: 12px; color: #9db4c2; line-height: 1.55; }
+.sky-now b { font-family: var(--mono); color: #ffd98a; font-weight: 600; }
+.sky-warn {
+  margin-top: 8px; font-size: 12.5px; line-height: 1.6; color: #ffd98a;
+  background: #171106; border: 1px solid #6b4a1e; border-radius: 3px; padding: 7px 10px;
+}
+.sky-h {
+  margin: 12px 0 4px; font-size: 13px; font-weight: 600; color: #e8f2f8;
+  display: flex; align-items: baseline; gap: 6px;
+}
+.sky-h em {
+  font-style: normal; font-family: var(--mono); font-size: 9px;
+  letter-spacing: .14em; color: #5f8296; margin-left: auto; white-space: nowrap;
+}
+.sky-row {
+  position: relative; display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap;
+  padding: 6px 2px 7px; border-bottom: 1px dashed #14222c; cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .sky-row:hover { background: rgba(116, 208, 238, .06); }
+}
+.sky-dot { width: 8px; height: 8px; border-radius: 50%; flex: 0 0 auto; align-self: center; box-shadow: 0 0 6px currentColor; }
+.sky-nm { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 6px; }
+.sky-nm b { font-size: 13.5px; color: #eef6fc; font-weight: 600; white-space: nowrap; }
+.sky-nm i { font-style: normal; font-family: var(--mono); font-size: 9.5px; letter-spacing: .1em; color: #5f8296; white-space: nowrap; }
+.sky-pos { font-family: var(--mono); font-size: 11.5px; color: #b8d4e8; flex: 0 0 auto; }
+.sky-st { font-size: 11px; flex: 0 0 auto; padding: 1px 6px; border-radius: 2px; border: 1px solid #2a4a5a; color: #9fd0ff; }
+.sky-st.up { border-color: #2a4a34; color: #8ff0a4; }
+.sky-st.edge { border-color: #6b4a1e; color: #ffd98a; }
+.sky-st.down { border-color: #223140; color: #5f8296; }
+.sky-sub { flex: 1 1 100%; font-size: 11.5px; line-height: 1.5; color: #7d99ab; padding-left: 15px; }
+.sky-cons { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 2px; }
+.sky-con-chip {
+  font-family: var(--sans); font-size: 12px; cursor: pointer;
+  color: var(--ink); background: #101c26;
+  border: 1px solid #2a4a5a; border-radius: 3px; padding: 5px 8px;
+}
+.sky-con-chip i { font-style: normal; font-family: var(--mono); font-size: 10.5px; color: #8fb8d8; margin-left: 5px; }
+.sky-con-chip.below { opacity: .45; }
+@media (hover: hover) and (pointer: fine) {
+  .sky-con-chip:hover { border-color: #74d0ee; }
+}
+.sky-ctrls { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.sky-chip {
+  font-family: var(--sans); font-size: 12px; cursor: pointer;
+  color: #c6d8e2; background: #14202a;
+  border: 1px solid #2a4a5a; border-radius: 3px; padding: 6px 10px;
+}
+.sky-chip.on { color: #ffd98a; border-color: #ffb03a; background: #2a1f0de6; }
+@media (hover: hover) and (pointer: fine) {
+  .sky-chip:hover { border-color: #74d0ee; color: #fff; }
+}
+.sky-note { margin: 10px 0 0; font-size: 11.5px; line-height: 1.65; color: #7d99ab; }
+
+/* 星空模式下藏起地面导航类悬浮 UI(视角栏与火星时钟保留:退出与看时间都靠它们) */
+body.sky-on #minimap, body.sky-on #btnGridLayer, body.sky-on #btnPipeLayer {
+  opacity: 0 !important; pointer-events: none;
+}
+@media (max-width: 640px) {
+  .sky-panel {
+    left: 10px; right: 10px; top: auto;
+    bottom: max(env(safe-area-inset-bottom, 0px), 10px);
+    width: auto; max-height: 46vh;
+  }
+  .sky-label { font-size: 11px; }
+}

@@ -253,6 +253,17 @@
       openingBoost = false;
       if (elSpeed) elSpeed.textContent = speedLabel();
     },
+    /* 把模拟时刻向前跳到下一个 LTST h 时(星空模式「跳到今晚」用):
+     * 只前进不后退;距目标不足 0.05h 视为已过,跳到明天同一时刻 */
+    jumpToLtst: function (h) {
+      var st = compute(simMs);
+      var delta = mod(h - st.ltst, 24);
+      if (delta < 0.05) delta += 24;
+      simMs += delta / 24 * SOL_SEC * 1000;
+      state = compute(simMs);
+      this.state = state;
+      return state;
+    },
     state: null,
 
     /* 每帧推进;dt 秒。返回完整太阳状态 */

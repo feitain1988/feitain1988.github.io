@@ -66,6 +66,7 @@
 
     /* ---------------- 世界 + 穹顶集群 + 居民 ---------------- */
     var world = MARS.buildMarsWorld(scene, renderer);
+    MARS.worldRef = world;   // sky.js 星空模式要临时藏起常驻随机星野,走这里拿 world
     var dome = MARS.buildDome(scene);
     var living = MARS.buildLiving(scene);
     var library = MARS.buildLibrary(scene);
@@ -231,6 +232,7 @@
       if (possess.on) exitPossess(true);   // 附身/鸟瞰与漫游互斥(函数声明提升,定义在下方视角系统段)
       exitTop();
       exitSpace();
+      exitSky();
       // 落点:环绕注视点(站不住则退回枢纽南门内侧)
       var gx = ctrl.tTarget.x, gz = ctrl.tTarget.z;
       if (groundAt(gx, gz) === null) { gx = 0; gz = 4.5; }
@@ -281,6 +283,7 @@
       /* 视角快捷键:Esc 退出附身;1/2/3/4/5 切视角(在输入框里打字时不抢) */
       if (e.code === 'Escape' && possess.on) { exitPossess(); return; }
       if (e.code === 'Escape' && spaceMode) { startSpaceDescent(); return; }   // 太空视角 Esc = 平滑下降返回地面
+      if (e.code === 'Escape' && skyMode) { setView('orbit'); return; }        // 星空模式 Esc = 回到环绕视角
       var inField = e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA');
       if (!inField) {
         if (e.code === 'Digit1' || e.code === 'Numpad1') setView('orbit');
@@ -288,6 +291,7 @@
         else if (e.code === 'Digit3' || e.code === 'Numpad3') setView('entity');
         else if (e.code === 'Digit4' || e.code === 'Numpad4') setView('top');
         else if (e.code === 'Digit5' || e.code === 'Numpad5') setView('space');
+        else if (e.code === 'Digit6' || e.code === 'Numpad6') setView('sky');
       }
     });
     window.addEventListener('keyup', function (e) { fpv.keys[e.code] = false; });
@@ -384,10 +388,10 @@
     }
 
     /* ================= 视角系统:环绕 / 漫游 / 实体第一视角 / 鸟瞰 / 太空俯瞰 =================
-     * viewMode 是五种视角的唯一状态源:左上角 #viewBar 按钮与快捷键
-     * 1–5 都走 setView;enterFPV/exitFPV/enterPossess/exitPossess/
-     * enterTop/exitTop/enterSpace/exitSpace 各自维护进出并回写
-     * viewMode,按钮高亮与实际视角永远一致。五种视角互斥,切换时
+     * viewMode 是六种视角的唯一状态源:左上角 #viewBar 按钮与快捷键
+     * 1–6 都走 setView;enterFPV/exitFPV/enterPossess/exitPossess/
+     * enterTop/exitTop/enterSpace/exitSpace/enterSky/exitSky 各自维护
+     * 进出并回写 viewMode,按钮高亮与实际视角永远一致。六种视角互斥,切换时
      * 先退出当前再进入目标。 */
     var viewMode = 'orbit';
     var viewBarBtns = document.querySelectorAll('#viewBar [data-view]');
@@ -665,6 +669,110 @@
       if (viewMode === 'space') { viewMode = 'orbit'; syncViewBar(); }
     }
 
+    /* ---- 星空模式:站在基地南侧空地(6,24)抬头看天。相机位置
+       固定在观测点(进入时约 2.2 s 平滑飞过去),朝向由拖动控制:
+       yaw = −方位角、pitch = 高度角(与 FPV 同一约定),滚轮/双指
+       改 fov 变焦(30–70)。标注/面板/3D 星表在 sky.js(MARS.skyUI),
+       这里只管相机与视角状态;退出时按进入前快照恢复环绕机位
+       (与 exitSpace 同例)。初始朝向:地球在天上就先看地球,其次
+       火卫一,都没有就朝太阳落点方向(西)看暮光。 ---- */
+    var skyMode = false;
+    var SKY_HOME = null;
+    var skyPos = new THREE.Vector3(6, 0, 24);       // y 进入时按地形重算
+    var skyYaw = 0, skyPitch = 0.6, skyYawT = 0, skyPitchT = 0.6;
+    var skyTrans = null;                            // {t, dur, from:Vector3}
+    var skyFov = 58;
+    function skyLookTarget(azDeg, elDeg) {
+      var azR = -azDeg * Math.PI / 180;
+      /* 就近等价角:避免从当前朝向绕远路转一圈 */
+      while (azR - skyYawT > Math.PI) azR -= Math.PI * 2;
+      while (azR - skyYawT < -Math.PI) azR += Math.PI * 2;
+      skyYawT = azR;
+      skyPitchT = MARS.clamp(elDeg * Math.PI / 180, -0.05, 1.45);
+    }
+    MARS.skyCam = {
+      isOn: function () { return skyMode; },
+      lookAt: function (azDeg, elDeg) { if (skyMode) skyLookTarget(azDeg, elDeg); }
+    };
+    function enterSky() {
+      if (skyMode) return;
+      if (intro) endIntro(true);
+      if (fpv.on) exitFPV();
+      if (possess.on) exitPossess(true);
+      exitTop();
+      exitSpace();
+      if (MARS.ui.closeCard) MARS.ui.closeCard();
+      if (MARS.ui.hideEntityMenu) MARS.ui.hideEntityMenu();
+      SKY_HOME = {
+        target: ctrl.target.clone(), tTarget: ctrl.tTarget.clone(),
+        theta: ctrl.theta, tTheta: ctrl.tTheta, phi: ctrl.phi, tPhi: ctrl.tPhi,
+        radius: ctrl.radius, tRadius: ctrl.tRadius, fov: camera.fov
+      };
+      skyMode = true;
+      skyPos.set(6, (MARS.terrainHeight ? MARS.terrainHeight(6, 24) : 0) + 1.7, 24);
+      /* 起始朝向 = 当前相机朝向(过渡不跳),目标朝向 = 第一个看点 */
+      var dir = new THREE.Vector3();
+      camera.getWorldDirection(dir);
+      skyPitch = skyPitchT = Math.asin(MARS.clamp(dir.y, -1, 1));
+      skyYaw = skyYawT = Math.atan2(-dir.x, -dir.z);
+      var ss = MARS.skyState;
+      if (ss && ss.earth && ss.earth.el > -2) skyLookTarget(ss.earth.az, Math.max(ss.earth.el, 6));
+      else if (MARS.phobos && MARS.phobos.elevDeg > 0) skyLookTarget(MARS.phobos.azDeg, MARS.phobos.elevDeg);
+      else if (lastSun) skyLookTarget(lastSun.azDeg, 26);
+      skyTrans = { t: 0, dur: 2.2, from: camera.position.clone() };
+      skyFov = camera.fov;
+      viewMode = 'sky'; syncViewBar();
+      document.body.classList.add('sky-on');
+      if (MARS.skyUI) MARS.skyUI.activate();
+      MARS.ui.showTip('🌌 星空模式:拖动画面环视天空 · 滚轮拉近 · 点右侧面板或天上的标注,直接看向那颗星', 5600);
+    }
+    function exitSky() {
+      if (!skyMode) return;
+      skyMode = false;
+      skyTrans = null;
+      if (MARS.skyUI) MARS.skyUI.deactivate();
+      document.body.classList.remove('sky-on');
+      camera.fov = SKY_HOME ? SKY_HOME.fov : 58;
+      camera.updateProjectionMatrix();
+      if (SKY_HOME) {
+        var home = SKY_HOME;
+        ctrl.target.copy(home.target); ctrl.tTarget.copy(home.tTarget);
+        ctrl.theta = home.theta; ctrl.tTheta = home.tTheta;
+        ctrl.phi = home.phi; ctrl.tPhi = home.tPhi;
+        ctrl.radius = home.radius; ctrl.tRadius = home.tRadius;
+        var sp = Math.sin(home.phi);
+        camera.position.set(
+          home.target.x + home.radius * sp * Math.sin(home.theta),
+          home.target.y + home.radius * Math.cos(home.phi),
+          home.target.z + home.radius * sp * Math.cos(home.theta)
+        );
+        SKY_HOME = null;
+      }
+      if (viewMode === 'sky') { viewMode = 'orbit'; syncViewBar(); }
+    }
+    function updateSkyCam(dt) {
+      var k = Math.min(1, dt * 6);
+      skyYaw += (skyYawT - skyYaw) * k;
+      skyPitch += (skyPitchT - skyPitch) * k;
+      if (skyTrans) {
+        skyTrans.t += dt;
+        var u = MARS.clamp(skyTrans.t / skyTrans.dur, 0, 1);
+        var e = u * u * (3 - 2 * u);
+        camera.position.lerpVectors(skyTrans.from, skyPos, e);
+        if (u >= 1) skyTrans = null;
+      } else {
+        camera.position.copy(skyPos);
+      }
+      if (Math.abs(camera.fov - skyFov) > 0.05) {
+        camera.fov += (skyFov - camera.fov) * Math.min(1, dt * 8);
+        camera.updateProjectionMatrix();
+      }
+      camera.rotation.order = 'YXZ';
+      camera.rotation.set(skyPitch, skyYaw, 0);
+    }
+    MARS.enterSkyMode = function () { setView('sky'); };
+    MARS.exitSkyMode = exitSky;
+
     /* ---- 实体第一视角(附身):相机钉在被选中实体的头部高度与朝向,
        跟随其实时移动;WASD/方向键/虚拟摇杆接管驾驶——输入经
        MARS.possessDrive 交给 creatures.js 的附身分支(共用碰撞,不
@@ -712,6 +820,7 @@
       if (fpv.on) exitFPV();
       exitTop();
       exitSpace();
+      exitSky();
       if (possess.on) exitPossess(true);
       if (MARS.ui.closeCard) MARS.ui.closeCard();
       if (MARS.ui.hideEntityMenu) MARS.ui.hideEntityMenu();
@@ -839,6 +948,11 @@
           : '🛬 下降中 · 马上就到地面', 2600);
         return;
       }
+      if (skyMode && mode !== 'sky') exitSky();   // 离开星空模式:先恢复环绕机位再进目标视角
+      if (mode === 'sky') {
+        if (!skyMode) enterSky();
+        return;
+      }
       if (mode === 'fpv') {
         if (fpv.on) return;
         if (possess.on) exitPossess(true);
@@ -890,6 +1004,7 @@
       if (possess.on) exitPossess(true);
       exitTop();
       exitSpace();
+      exitSky();
       ctrl.tTarget.set(p.x, MARS.clamp(p.y, 0.4, 12), p.z);
       ctrl.tRadius = 11;
       viewMode = 'orbit'; syncViewBar();
@@ -907,6 +1022,7 @@
       if (possess.on) exitPossess(true);
       exitTop();
       exitSpace();
+      exitSky();
       viewMode = 'orbit'; syncViewBar();
       /* 金星轨道空间站:地面视角不可见(starship.js 默认隐藏整组),
        * 只有导览飞到这里才切进特写镜头并显示站体;飞往任何其他
@@ -948,6 +1064,11 @@
       if (!drag || state.mode !== 'explore' || fpv.on || possess.on || spaceFlight) return;
       var dx = e.clientX - lastX, dy = e.clientY - lastY;
       lastX = e.clientX; lastY = e.clientY;
+      if (skyMode) {   // 星空模式:拖动 = 转头环视(与 FPV 触屏拖动同手感)
+        skyYawT -= dx * 0.0042;
+        skyPitchT = MARS.clamp(skyPitchT - dy * 0.0036, -0.05, 1.45);
+        return;
+      }
       ctrl.tTheta -= dx * 0.0042;
       ctrl.tPhi = MARS.clamp(ctrl.tPhi - dy * 0.0036, ctrl.minPhi, ctrl.maxPhi);
     });
@@ -956,13 +1077,17 @@
       if (intro) endIntro(true);   // 滚轮跳过开场运镜
       if (state.mode !== 'explore' || fpv.on || possess.on || spaceFlight) return;
       e.preventDefault();
+      if (skyMode) { skyFov = MARS.clamp(skyFov * (1 + e.deltaY * 0.0011), 30, 70); return; }   // 星空模式:滚轮变焦
       ctrl.tRadius = MARS.clamp(ctrl.tRadius * (1 + e.deltaY * 0.0011), ctrl.minR, ctrl.maxR);
     }, { passive: false });
     dom.addEventListener('touchmove', function (e) {
       if (state.mode !== 'explore' || fpv.on || possess.on || spaceFlight || e.touches.length !== 2) return;
       e.preventDefault();
       var d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-      if (pinchDist) ctrl.tRadius = MARS.clamp(ctrl.tRadius * (pinchDist / d), ctrl.minR, ctrl.maxR);
+      if (pinchDist) {
+        if (skyMode) skyFov = MARS.clamp(skyFov * (pinchDist / d), 30, 70);   // 星空模式:双指变焦
+        else ctrl.tRadius = MARS.clamp(ctrl.tRadius * (pinchDist / d), ctrl.minR, ctrl.maxR);
+      }
       pinchDist = d;
     }, { passive: false });
     dom.addEventListener('touchend', function () { pinchDist = 0; });
@@ -1105,6 +1230,8 @@
               fpvApi: typeof MARS.enterFPV,
               view: viewMode,
               spc: spaceFlight ? (spaceFlight.phase + Math.round(spaceFlight.t)) : (spaceMode ? 'mars' : 'off'),
+              sky: skyMode ? 'on' : 'off',
+              earth: (MARS.skyState && MARS.skyState.earth) ? (Math.round(MARS.skyState.earth.el) + 'deg/' + MARS.skyState.earth.mag.toFixed(1) + 'mag/' + (MARS.skyState.earth.ew || '')) : 'off',
               camY: Math.round(camera.position.y),
               possess: possess.on ? possess.station : '',
               minimap: typeof (MARS.minimap && MARS.minimap.update),
@@ -1441,6 +1568,8 @@
           updateFPV(dt);
         } else if (possess.on) {
           updatePossess();
+        } else if (skyMode) {
+          updateSkyCam(dt);           // 星空模式:固定观测点 + 拖动转头环视
         } else if (spaceFlight) {
           updateSpaceFlight(dt);      // 太空上升/下降飞行:手动驱动相机沿曲线飞
         } else if (intro) {

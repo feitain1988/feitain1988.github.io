@@ -426,6 +426,27 @@
         Math.sin(az * dR) * Math.cos(el * dR), Math.sin(el * dR), -Math.cos(az * dR) * Math.cos(el * dR)) };
     }
 
+    /* ================= 火卫二星历(与火卫一同法)=================
+     * Deimos:轨道周期 30.312 h、近赤道轨道(倾角 ~0.9°)、顺行 ——
+     * 从地面看东升西落(转得比火星自转慢),一夜之间挪不了多少。
+     * 取代旧版纯艺术化绕圈,3D 模型与星空模式标注从此同源。 */
+    MARS.deimos = { elevDeg: -90, azDeg: 0 };
+    var DEIMOS_P = 30.312 * 3600;                     // 轨道周期(秒)
+    function deimosEphemeris(simMs) {
+      var u = 2 * Math.PI * ((simMs - 946684800000) / 1000 / DEIMOS_P) + 2.4;  // 平近点角
+      var lamE = ((u * 180 / Math.PI) % 360 + 360) % 360;   // 星下点东经
+      var decl = 0.93 * Math.sin(u - 0.35);                 // 轨道倾角 → 赤纬摆动
+      var lat = 18.4, H = 77.6 - lamE;
+      var dR = Math.PI / 180;
+      var sinEl = Math.sin(decl * dR) * Math.sin(lat * dR) +
+        Math.cos(decl * dR) * Math.cos(lat * dR) * Math.cos(H * dR);
+      var el = Math.asin(Math.max(-1, Math.min(1, sinEl))) / dR;
+      var az = ((Math.atan2(Math.sin(H * dR),
+        Math.cos(lat * dR) * Math.tan(decl * dR) - Math.sin(lat * dR) * Math.cos(H * dR)) / dR) % 360 + 360) % 360;
+      return { el: el, az: az, dir: new THREE.Vector3(
+        Math.sin(az * dR) * Math.cos(el * dR), Math.sin(el * dR), -Math.cos(az * dR) * Math.cos(el * dR)) };
+    }
+
     /* ================= 环境沙尘(避开各穹顶)================= */
     var dust, dustVel = [];
     function inAnyDome(x, z) {
@@ -646,10 +667,15 @@
         }
         phobosPrevEl = pe.el;
       }
-      // 火卫二：远而慢
-      var a2 = -t * 0.012 + 2.2;
-      deimos.position.set(Math.cos(a2) * 430, 205 + Math.sin(t * 0.2) * 5, Math.sin(a2) * 430);
-      deimos.rotation.y += dt * 0.15;
+      // 火卫二:真实星历驱动(周期 30.312h,东升西落,慢)
+      if (mtSt) {
+        var de = deimosEphemeris(mtSt.simMs);
+        MARS.deimos.elevDeg = de.el;
+        MARS.deimos.azDeg = de.az;
+        deimos.position.copy(de.dir).multiplyScalar(430);
+        deimos.visible = de.el > -4;
+        deimos.rotation.y += dt * 0.15;
+      }
       // 沙尘缓慢西飘 + 上下浮动(闯入穹顶区的弹回东侧)
       var p = dust.geometry.attributes.position;
       for (var i = 0; i < p.count; i++) {

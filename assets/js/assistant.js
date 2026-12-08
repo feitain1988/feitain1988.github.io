@@ -161,6 +161,26 @@
     if (ph.elevDeg > 0) return '火卫一正在天上：高度 +' + Math.round(ph.elevDeg) + '°。它绕火星只要 7.65 小时，在地面看是<b>西升东落</b>，跟太阳正好反着来。下次升起 LTST ' + rise + '。';
     return '火卫一现在在地平线下（高度 ' + Math.round(ph.elevDeg) + '°），下次升起是 LTST <b>' + rise + '</b>。它升起很快，值得抬头看一眼——西升东落，约 4 小时横过整个天空。';
   }
+  function ansSky() {
+    var sk = MARS.skyState, st = MARS.mt && MARS.mt.state;
+    if (!sk || !sk.earth || !st) return '星历还没算出来,稍等一下再问我。';
+    var e = sk.earth;
+    var bits = [];
+    if (st.elevDeg > 3) bits.push('不过现在是白天（太阳高度 +' + Math.round(st.elevDeg) + '°），星星都看不见——打开星空模式点「跳到今晚」就能直接到夜里。');
+    else if (e.el > 0) bits.push('现在就能看见：它在' + (e.el > 40 ? '高空' : '地平线以上 ' + Math.round(e.el) + '° 处') + '，亮度 ' + e.mag.toFixed(1) + ' 等，是天上最亮的星之一。');
+    else bits.push('它现在在地平线下（' + Math.round(e.el) + '°），这会儿看不见，得等它' + (e.ew === '晨星' ? '在黎明前升起来' : '在日落后挂到西边天上') + '。');
+    var others = [];
+    sk.bodies.forEach(function (b) {
+      if (b.kind === 'planet' && b.id !== 'earth' && b.el > 0) others.push(b.name + '（' + b.mag.toFixed(1) + ' 等）');
+    });
+    if (others.length) bits.push('同时在天上的行星还有：' + others.join('、') + '。');
+    var ph = MARS.phobos;
+    if (ph && ph.elevDeg > 0) bits.push('火卫一也正在天上（高度 +' + Math.round(ph.elevDeg) + '°），正以约 4 小时横过天空的速度往东跑。');
+    return '从火星看，<b>地球是一颗亮蓝色的' + (e.ew || '晨星') + '</b>——它离太阳的角距永远不超过 47°，只在黎明或黄昏出现。' +
+      '此刻它距火星 ' + (e.distKm >= 1e8 ? (e.distKm / 1e8).toFixed(2) + ' 亿' : Math.round(e.distKm / 1e4) + ' 万') + ' km，' +
+      '无线电单程要走 ' + f1(e.lightMin) + ' 分钟。' + bits.join('') +
+      '想抬头看真天，打开星空模式：行星和星座都按真实星历标出来，点名字就能看向它。';
+  }
   function ansComm() {
     var cm = MARS.comm;
     if (!cm) return '通信状态还没建立,稍等一下再问我。';
@@ -221,6 +241,7 @@
     return '我是规则版助手：不联网、不调 AI 接口，只读基地自己的实时数据回答。你可以这样问我——<br>' +
       '· 状态类：「现在几点？」「能源怎么样？」「水和氧气够吗？」「有沙尘暴吗？」「飞船在哪？」「通信怎么样？」「土豆长得怎么样？」「基地怎么样？」<br>' +
       '· 带路类：「带我去能源区」「去着陆场」「看看图书馆」——全基地几十个地点都认。<br>' +
+      '· 观星类：「今晚能看到地球吗？」「星空怎么样？」——地球晨星、火卫一、行星位置都按真实星历现算，还能打开星空模式抬头看。<br>' +
       '· 闲聊类：「你是谁？」「指挥官是谁？」「基地里都有谁？」<br>' +
       '点下面的快捷问题也能直接问。';
   }
@@ -270,7 +291,10 @@
     if (/几点|时间|现在.*点|sol|火星日|日期|季节|太阳.*高|天亮|天黑|日出|日落/.test(low)) return { html: ansTime() };
     if (/基地怎么样|整体|状态|情况|汇报|一切正常|还好吗|运行/.test(low) && !/能源|水|氧/.test(low)) return { html: ansOverview(), actions: [{ type: 'mission', label: '🎛️ 打开主控台看全量数据' }] };
     if (/沙尘|天气|能见度|风暴|扬沙/.test(low)) return { html: ansDust(), actions: [{ type: 'goto', id: 'energyzone', label: '📍 去能源区看看影响' }] };
-    if (/火卫|卫星.*升|月亮/.test(low)) return { html: ansPhobos() };
+    if (/火卫|卫星.*升|月亮/.test(low)) return { html: ansPhobos(), actions: [{ type: 'sky', label: '🌌 打开星空模式' }] };
+    if (/星空|夜空|星星|星座|晨星|昏星|观星|抬头|能看到地球|看见地球|看得到地球|地球.*(在哪|天上|位置|升)/.test(low)) {
+      return { html: ansSky(), actions: [{ type: 'sky', label: '🌌 打开星空模式' }] };
+    }
     if (/通信|信号|地球|联系|延迟|过境|天线/.test(low) && !hasGoVerb) return { html: ansComm(), actions: [{ type: 'goto', id: 'antenna', label: '📍 去深空通信站' }] };
     if (/飞船在哪|船在哪|星舰在哪|货船在哪|飞船|星舰|货船|着陆场.*状态|发射/.test(low) && !hasGoVerb) {
       return { html: ansShip(), actions: [{ type: 'goto', id: 'starbase', label: '📍 去主着陆场' }, { type: 'goto', id: 'cargoship', label: '📍 追金星货船' }] };
@@ -330,7 +354,7 @@
   var QUICK = [
     '现在几点？', '能源怎么样？', '水和氧气够吗？', '基地怎么样？',
     '飞船在哪？', '有沙尘暴吗？', '通信怎么样？', '土豆长得怎么样？',
-    '带我去能源区', '带我去着陆场', '带我去图书馆', '带我参观一下', '你能做什么？'
+    '今晚能看到地球吗？', '带我去能源区', '带我去着陆场', '带我去图书馆', '带我参观一下', '你能做什么？'
   ];
 
   function buildLayer() {
@@ -368,6 +392,7 @@
         if (type === 'goto' && MARS.goTo) MARS.goTo(id);
         else if (type === 'mission' && MARS.openMissionControl) MARS.openMissionControl();
         else if (type === 'profile' && MARS.openProfile) MARS.openProfile();
+        else if (type === 'sky' && MARS.enterSkyMode) MARS.enterSkyMode();
       }
     });
     d.querySelector('[data-ai-form]').addEventListener('submit', function (e) {
