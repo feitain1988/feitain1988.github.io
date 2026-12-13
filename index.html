@@ -124,6 +124,16 @@
 <!-- 小地图图层开关(常驻可见;js/main.js 驱动,图层画在左下小地图上) -->
 <button id="btnGridLayer" class="layerBtn" type="button" aria-pressed="false" aria-label="电网图层开关" title="在小地图上显示地下电网走向与配电节点">⚡<span class="btn-label"> 电网</span></button>
 <button id="btnPipeLayer" class="layerBtn" type="button" aria-pressed="false" aria-label="管网图层开关" title="在小地图上显示水/气管网走向">💧<span class="btn-label"> 管网</span></button>
+<!-- 画质设置(自适应/高/均衡/省电;js/main.js 驱动,选择存 localStorage) -->
+<button id="btnQuality" class="layerBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="画质设置,当前自动档" title="画质:自动按帧率升降,或手动锁定高/均衡/省电"><span class="q-ic" aria-hidden="true">⚙️</span><span class="q-mode" id="qualityModeLabel">自动</span></button>
+<div id="qualityMenu" role="menu" aria-label="画质设置" hidden>
+  <div class="qm-head"><span>画质</span><span id="qualityStat">帧率 -- fps · 像素比 --</span></div>
+  <button type="button" role="menuitemradio" aria-checked="true" data-quality="auto"><b>自动</b><span>按帧率升降像素比与阴影</span></button>
+  <button type="button" role="menuitemradio" aria-checked="false" data-quality="high"><b>高</b><span>像素比 ≤1.5 · 阴影 1024</span></button>
+  <button type="button" role="menuitemradio" aria-checked="false" data-quality="balanced"><b>均衡</b><span>像素比 ≤1.0 · 阴影 512</span></button>
+  <button type="button" role="menuitemradio" aria-checked="false" data-quality="eco"><b>省电</b><span>像素比 0.85 · 关阴影</span></button>
+  <div class="qm-foot" id="qualityNow">当前生效:自动档</div>
+</div>
 <div id="crosshair" aria-hidden="true"></div>
 <div id="fpvTip"><span class="tip-keys">WASD 移动 · Shift 疾跑 · 移动鼠标转头 · ESC / V 退出</span><span class="tip-touch">(手机:左下摇杆走路 · 拖动画面转头)</span></div>
 <!-- 手机 FPV 虚拟摇杆(仅第一人称 + 触屏时显示;js/main.js 驱动) -->
@@ -235,7 +245,7 @@
       <li data-goto="cargoship"><i>🚀</i><div><h4>金星货船</h4><p>星舰货运版 · 火星↔金星转移轨道往返</p></div><span>GO ›</span></li>
     </ul>
     <p class="dim" style="margin-top:14px">🚪 各区之间的拱廊门都是感应气阀门:居民、机器人和火星狗靠近会自动开合。主区唯一的对外出口是南侧正中(原气密门位置)的宇航服维护间气阀:主区 → 直达门 → 维护间(穿服/回舱除尘脱服) → 气阀内阀 → 气阀舱 → 气阀外阀 → 舱外,双阀互锁、从不同时开启,只有穿宇航服的人和机器人能出舱;火星狗只在室内活动,气阀外阀不会为它打开。</p>
-    <p class="dim" style="margin-top:14px">💡 想亲身逛逛?左上角「视角」栏可切换六种视角:环绕 / 第一人称漫游 / 实体第一视角 / 鸟瞰 / 太空俯瞰 / 星空(快捷键 <b>1–6</b>,漫游也可按 <b>V</b>;星空模式站在基地南侧空地抬头看天:地球是亮蓝色的晨星/昏星,火卫一约 4 小时横过天空,行星与星座都按真实星历标注,白天进去可以一键「跳到今晚」;太空俯瞰会让镜头从地面缓缓上升、飞抵火星轨道(全程约 15 秒,途中能看见基地在下方缩小),到达后整颗火星尽收眼底(和开场星舰入轨时同一个构图),轨道空间站只是盘面旁的一个小亮点,到达后可绕星球环绕、缩放 4500–14000 米,按 1 / 5 / Esc 再平滑下降返回地面)。点选任意居民或机器人,在弹出菜单里选「进入第一视角」,就能借它的眼睛看基地,还能用 WASD / 方向键替它走两步——附身期间它完全听你的:松开按键就原地停下待命,退出第一视角后,它才自己回去接着巡逻。手机上用左下虚拟摇杆走路、单指拖动转头、双指缩放、双击任意物品聚焦特写。</p>
+    <p class="dim" style="margin-top:14px">💡 想亲身逛逛?左上角「视角」栏可切换六种视角:环绕 / 第一人称漫游 / 实体第一视角 / 鸟瞰 / 太空俯瞰 / 星空(快捷键 <b>1–6</b>,漫游也可按 <b>V</b>;星空模式站在基地南侧空地抬头看天:地球是亮蓝色的晨星/昏星,火卫一约 4 小时横过天空,行星与星座都按真实星历标注,白天进去可以一键「跳到今晚」;太空俯瞰会让镜头从地面缓缓上升、飞抵火星轨道(全程约 15 秒,途中能看见基地在下方缩小),到达后整颗火星尽收眼底(和开场星舰入轨时同一个构图),轨道空间站只是盘面旁的一个小亮点,到达后可绕星球环绕、缩放 4500–14000 米,按 1 / 5 / Esc 再平滑下降返回地面)。点选任意居民或机器人,在弹出菜单里选「进入第一视角」,就能借它的眼睛看基地,还能用 WASD / 方向键替它走两步——附身期间它完全听你的:松开按键就原地停下待命,退出第一视角后,它才自己回去接着巡逻。手机上用左下虚拟摇杆走路、单指拖动转头、双指缩放、双击任意物品聚焦特写。觉得卡顿就点左下小地图旁的 ⚙️ 画质按钮:自动档会按帧率自己升降像素比与阴影,也可以手动锁定高 / 均衡 / 省电,选择会被记住。</p>
   </article>
 
   <!-- ============ 图书室(点击 书架上的书带)============ -->

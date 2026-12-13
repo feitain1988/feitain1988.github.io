@@ -375,7 +375,7 @@ body.explore .layerBtn {
 #btnPipeLayer { bottom: 112px; }
 .layerBtn:hover { border-color: #74d0ee; color: #fff; }
 .layerBtn.on { color: #ffd98a; border-color: #ffb03a; background: #2a1f0de6; }
-body.cinema-on .layerBtn { opacity: 0 !important; pointer-events: none; }
+body.cinema-on .layerBtn, body.cinema-on #qualityMenu { opacity: 0 !important; pointer-events: none; }
 #minimap .minimap-hint {
   font-size: 10px; color: #4f6a78; text-align: center;
   padding: 4px 6px 6px; letter-spacing: .05em;
@@ -593,7 +593,7 @@ body.cinema-on #minimap { opacity: 0 !important; pointer-events: none; }
 
 /* 仪表盘打开时藏起其余悬浮 UI(与放映层同例) */
 body.mc-on #minimap, body.mc-on #viewBar, body.mc-on #marsClock,
-body.mc-on #btnGridLayer, body.mc-on #btnPipeLayer, body.mc-on #soundBtn {
+body.mc-on #btnGridLayer, body.mc-on #btnPipeLayer, body.mc-on #soundBtn, body.mc-on #btnQuality, body.mc-on #qualityMenu {
   opacity: 0 !important; pointer-events: none;
 }
 @media (max-width: 640px) {
@@ -696,7 +696,7 @@ body.mc-on #btnGridLayer, body.mc-on #btnPipeLayer, body.mc-on #soundBtn {
 
 /* 档案打开时藏起其余悬浮 UI(与放映层 / 主控台同例) */
 body.pf-on #minimap, body.pf-on #viewBar, body.pf-on #marsClock,
-body.pf-on #btnGridLayer, body.pf-on #btnPipeLayer, body.pf-on #soundBtn {
+body.pf-on #btnGridLayer, body.pf-on #btnPipeLayer, body.pf-on #soundBtn, body.pf-on #btnQuality, body.pf-on #qualityMenu {
   opacity: 0 !important; pointer-events: none;
 }
 @media (max-width: 640px) {
@@ -805,7 +805,7 @@ body.pf-on #btnGridLayer, body.pf-on #btnPipeLayer, body.pf-on #soundBtn {
 }
 /* 助手打开时藏起其余悬浮 UI(与放映层 / 主控台同例) */
 body.ai-on #minimap, body.ai-on #viewBar, body.ai-on #marsClock,
-body.ai-on #btnGridLayer, body.ai-on #btnPipeLayer, body.ai-on #soundBtn {
+body.ai-on #btnGridLayer, body.ai-on #btnPipeLayer, body.ai-on #soundBtn, body.ai-on #btnQuality, body.ai-on #qualityMenu {
   opacity: 0 !important; pointer-events: none;
 }
 @media (max-width: 640px) {
@@ -859,12 +859,56 @@ body.cinema-on #soundBtn { opacity: 0 !important; pointer-events: none; }
 #btnGridLayer { left: 228px; right: auto; bottom: 16px; }
 #btnPipeLayer { left: 284px; right: auto; bottom: 16px; }
 #soundBtn { left: 340px; right: auto; bottom: 16px; }
-#btnGridLayer, #btnPipeLayer, #soundBtn {
+#btnQuality { left: 396px; right: auto; bottom: 16px; }
+#btnGridLayer, #btnPipeLayer, #soundBtn, #btnQuality {
   width: 48px; height: 48px; min-width: 0; min-height: 48px;
   padding: 0; font-size: 20px; line-height: 1;
   display: flex; align-items: center; justify-content: center;
 }
 #btnGridLayer .btn-label, #btnPipeLayer .btn-label, #soundBtn .btn-label { display: none; }
+/* 画质钮:齿轮 + 当前档名小字(自动/高/均衡/省电),一眼看出在哪个档 */
+#btnQuality { flex-direction: column; gap: 1px; }
+#btnQuality .q-ic { font-size: 17px; line-height: 1; }
+#btnQuality .q-mode { font-size: 9px; line-height: 1; letter-spacing: .14em; color: #8fd8f0; }
+#btnQuality.on { color: #ffd98a; border-color: #ffb03a; background: #2a1f0de6; }
+#btnQuality.on .q-mode { color: #ffd98a; }
+/* 画质菜单:桌面浮在小地图旁图标横排上方;选项 48px 高好点,
+   头行显示实时帧率与实际像素比,尾行显示当前生效组合 */
+#qualityMenu {
+  position: fixed; left: 228px; bottom: 72px; z-index: 30;
+  width: 252px; padding: 8px;
+  background: #0a141af2; border: 1px solid #2a4a5a; border-radius: 4px;
+  box-shadow: 0 0 0 1px #000a, 0 10px 30px #000a;
+  font-family: var(--mono);
+}
+#qualityMenu[hidden] { display: none; }
+.qm-head {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 8px;
+  padding: 2px 4px 8px; color: #8fd8f0; font-size: 12px; letter-spacing: .18em;
+}
+.qm-head #qualityStat { font-size: 11px; letter-spacing: .04em; color: #bfe8ff; white-space: nowrap; }
+#qualityMenu button {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  width: 100%; min-height: 48px; padding: 8px 10px; margin-top: 4px;
+  font-family: var(--mono); font-size: 13px; letter-spacing: .1em;
+  color: #bfe8ff; background: transparent; cursor: pointer; text-align: left;
+  border: 1px solid #2a4a5a; border-radius: 3px;
+  transition: border-color .2s, color .2s, background .2s;
+}
+#qualityMenu button span { font-size: 10.5px; letter-spacing: .02em; color: #7d99ab; text-align: right; }
+@media (hover: hover) and (pointer: fine) {
+  #qualityMenu button:hover { border-color: #74d0ee; color: #fff; }
+}
+#qualityMenu button.on { color: #ffd98a; border-color: #ffb03a; background: #2a1f0de6; }
+#qualityMenu button.on span { color: #d8b98a; }
+.qm-foot { padding: 8px 4px 2px; font-size: 10.5px; letter-spacing: .04em; color: #7d99ab; }
+@media (max-width: 640px) {
+  /* 手机:菜单横贯左下、浮在小地图+融合列上方,不溢出窄屏 */
+  #qualityMenu {
+    left: 10px; right: 10px; width: auto;
+    bottom: calc(221px + env(safe-area-inset-bottom));
+  }
+}
 /* 着陆阶段(未交接)桌面:左下是着陆遥测行,环境声暂留右下旧位(带文字的
    原样按钮),交接(body.explore)后才归位到小地图右侧的图标横排 */
 @media (min-width: 641px) {
@@ -1131,17 +1175,19 @@ body.explore #marsClock {
      与小地图同底边、同背景同边框色,列高 = 小地图视觉高 ≈152.3px
      (每钮 51.5px、接缝重叠 1px 让边框合并),上下边缘与小地图对齐,
      看起来是小地图的附属控制列;右下角不再有这三个独立按钮 */
-  #soundBtn, #btnGridLayer, #btnPipeLayer {
+  #soundBtn, #btnGridLayer, #btnPipeLayer, #btnQuality {
     right: auto; left: 143px;
     width: 48px; height: 51.5px; min-width: 0; min-height: 51.5px;
     padding: 0; font-size: 20px; line-height: 1;
     display: flex; align-items: center; justify-content: center;
     background: #0a0f14d9; border-radius: 0;
   }
-  #btnGridLayer { bottom: calc(111px + env(safe-area-inset-bottom)); border-radius: 0 4px 0 0; }
+  #btnGridLayer { bottom: calc(111px + env(safe-area-inset-bottom)); }
+  /* 画质钮叠在融合列顶上(列高超出小地图一格,横向不压左侧视角栏) */
+  #btnQuality { bottom: calc(161.5px + env(safe-area-inset-bottom)); border-radius: 0 4px 0 0; }
   #btnPipeLayer { bottom: calc(60.5px + env(safe-area-inset-bottom)); }
   #soundBtn { bottom: calc(10px + env(safe-area-inset-bottom)); border-radius: 0 0 4px 0; }
-  #btnGridLayer.on, #btnPipeLayer.on { background: #2a1f0de6; }
+  #btnGridLayer.on, #btnPipeLayer.on, #btnQuality.on { background: #2a1f0de6; }
   #soundBtn .btn-label, #btnGridLayer .btn-label, #btnPipeLayer .btn-label { display: none; }
   /* 着陆阶段小地图还没出现:环境声暂回右下旧位(避开左下遥测行),
      交接(body.explore)后才归位到小地图右侧的融合列 */
@@ -1331,7 +1377,7 @@ body.explore #marsClock {
 .sky-note { margin: 10px 0 0; font-size: 11.5px; line-height: 1.65; color: #7d99ab; }
 
 /* 星空模式下藏起地面导航类悬浮 UI(视角栏与火星时钟保留:退出与看时间都靠它们) */
-body.sky-on #minimap, body.sky-on #btnGridLayer, body.sky-on #btnPipeLayer {
+body.sky-on #minimap, body.sky-on #btnGridLayer, body.sky-on #btnPipeLayer, body.sky-on #btnQuality, body.sky-on #qualityMenu {
   opacity: 0 !important; pointer-events: none;
 }
 @media (max-width: 640px) {

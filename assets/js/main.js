@@ -34,13 +34,44 @@
       antialias: true, powerPreference: 'high-performance',
       preserveDrawingBuffer: KEEP
     });
-    /* 像素比上限:桌面/触屏均 1.5 —— 高分屏全分辨率渲染
-       3D 场景极耗 GPU,1.5 画质损失几乎看不出,帧率余量明显更好;
-       运行时还有自适应分辨率(见渲染循环)按帧率在 1.5 档内再降/升 */
+    /* ---------------- 画质系统(自适应 + 手动档,全站唯一一套)----------------
+       像素比上限桌面/触屏均 1.5 —— 高分屏全分辨率渲染 3D 场景极耗 GPU,
+       1.5 画质损失几乎看不出,帧率余量明显更好。
+       自动档阶梯(0 最好 → 5 最省):先逐级降渲染像素比
+       1.5 → 1.25 → 1.0 → 0.85,还不够再降阴影贴图 1024 → 512 → 关阴影;
+       渲染循环里每约 2 s 按滚动帧率评估一档(降快升慢 + 迟滞,见循环处)。
+       手动档锁定不自动升降:高 = 阶梯 0;均衡 = 像素比 ≤1.0 + 阴影 512;
+       省电 = 像素比 0.85 + 关阴影。选择存 localStorage('marsQuality'),
+       下次打开直接按上次的档生效(自动档每次从最高阶梯起步再按帧率降)。 */
     var IS_TOUCH = ('ontouchstart' in window) ||
       (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-    var DPR = Math.min(window.devicePixelRatio || 1, 1.5);
-    renderer.setPixelRatio(DPR);
+    var Q_TIERS = [
+      { dpr: 1.5, shadow: 1024 },
+      { dpr: 1.25, shadow: 1024 },
+      { dpr: 1.0, shadow: 1024 },
+      { dpr: 0.85, shadow: 1024 },
+      { dpr: 0.85, shadow: 512 },
+      { dpr: 0.85, shadow: 0 }
+    ];
+    var Q_MANUAL = {
+      high: { dpr: 1.5, shadow: 1024 },
+      balanced: { dpr: 1.0, shadow: 512 },
+      eco: { dpr: 0.85, shadow: 0 }
+    };
+    var Q_LABEL = { auto: '自动', high: '高', balanced: '均衡', eco: '省电' };
+    var qMode = 'auto';
+    try {
+      var qSaved = localStorage.getItem('marsQuality');
+      if (qSaved === 'auto' || Q_MANUAL[qSaved]) qMode = qSaved;
+    } catch (e) { /* 隐私模式等读不到就用自动档 */ }
+    var qTier = 0;                 // 自动档当前阶梯
+    var qFps = 0;                  // 最近一个评估窗的帧率(画质菜单显示)
+    var qGoodStreak = 0;           // 连续帧率有富余的评估窗数(升档要攒够)
+    var qLastChangeT = -99;        // 上次升/降档时刻(主循环 T;升档冷却用)
+    function qEffective() { return qMode === 'auto' ? Q_TIERS[qTier] : Q_MANUAL[qMode]; }
+    var curDPR = Math.min(window.devicePixelRatio || 1, qEffective().dpr);
+    var qShadow = qEffective().shadow;   // 当前生效阴影贴图边长(0 = 关)
+    renderer.setPixelRatio(curDPR);
     renderer.setSize(innerWidth, innerHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -90,10 +121,12 @@
     var sunDir = world.sunDir;
     var sunLight = new THREE.DirectionalLight(0xffe8cc, 2.0);
     sunLight.position.copy(sunDir).multiplyScalar(150);
-    sunLight.castShadow = true;
-    /* 柔和阴影:PCFSoft + 1024 阴影图(桌面/触屏一致,省 GPU);
-       normalBias 压掉低角度时的阴影痤疮,让长影边缘干净柔和 */
-    sunLight.shadow.mapSize.set(1024, 1024);
+    /* 柔和阴影:PCFSoft + 阴影图边长由画质档决定(高/自动起步 1024,
+       均衡 512,省电关阴影);normalBias 压掉低角度时的阴影痤疮,
+       让长影边缘干净柔和。太阳是全站唯一投阴影的光源,关阴影只需
+       关它的 castShadow,阴影 pass 整遍跳过 */
+    sunLight.castShadow = qShadow > 0;
+    sunLight.shadow.mapSize.set(qShadow || 1024, qShadow || 1024);
     sunLight.shadow.camera.left = -62; sunLight.shadow.camera.right = 62;
     sunLight.shadow.camera.top = 62; sunLight.shadow.camera.bottom = -62;
     sunLight.shadow.camera.near = 10; sunLight.shadow.camera.far = 400;
@@ -106,6 +139,127 @@
     scene.add(hemi);
     var amb = new THREE.AmbientLight(0x3a2620, 0.5);
     scene.add(amb);
+
+    /* ---- 画质生效 + 入口 UI(小地图旁图标组里的 ⚙️ 按钮与菜单)----
+       applyQuality 只动渲染像素比与太阳阴影,不碰场景/相机/火星时间,
+       切换不重置任何状态。菜单里实时显示帧率与实际像素比,
+       手机上点开就能验证自适应有没有在干活。 */
+    var qBtn = document.getElementById('btnQuality');
+    var qMenu = document.getElementById('qualityMenu');
+    var qStatEl = document.getElementById('qualityStat');
+    var qNowEl = document.getElementById('qualityNow');
+    var qModeLabel = document.getElementById('qualityModeLabel');
+    function refreshQualityUI() {
+      if (qModeLabel) qModeLabel.textContent = Q_LABEL[qMode];
+      if (qBtn) qBtn.setAttribute('aria-label', '画质设置,当前' + Q_LABEL[qMode] + '档');
+      if (qStatEl) {
+        qStatEl.textContent = '帧率 ' + (qFps ? Math.round(qFps) : '--') +
+          ' fps · 像素比 ' + curDPR.toFixed(2);
+      }
+      if (qNowEl) {
+        qNowEl.textContent = '当前生效:' + Q_LABEL[qMode] + '档 · 像素比 ' +
+          curDPR.toFixed(2) + ' · 阴影 ' + (qShadow ? qShadow : '关') +
+          (qMode === 'auto' ? ' · 阶梯 ' + (qTier + 1) + '/' + Q_TIERS.length : ' · 已锁定');
+      }
+      if (qMenu) {
+        var opts = qMenu.querySelectorAll('[data-quality]');
+        for (var i = 0; i < opts.length; i++) {
+          var on = opts[i].getAttribute('data-quality') === qMode;
+          opts[i].classList.toggle('on', on);
+          opts[i].setAttribute('aria-checked', String(on));
+        }
+      }
+    }
+    function applyQuality() {
+      var eff = qEffective();
+      var nd = Math.min(window.devicePixelRatio || 1, eff.dpr);
+      if (nd !== curDPR) { curDPR = nd; renderer.setPixelRatio(curDPR); }
+      if (eff.shadow !== qShadow) {
+        qShadow = eff.shadow;
+        if (qShadow > 0) {
+          sunLight.castShadow = true;
+          if (sunLight.shadow.mapSize.x !== qShadow) {
+            sunLight.shadow.mapSize.set(qShadow, qShadow);
+            /* 贴图尺寸变了要扔掉旧阴影图,下一帧按新尺寸重建 */
+            if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+          }
+        } else {
+          sunLight.castShadow = false;
+        }
+      }
+      refreshQualityUI();
+    }
+    function setQualityMode(mode) {
+      if (mode !== 'auto' && !Q_MANUAL[mode]) return;
+      if (mode === 'auto' && qMode !== 'auto') {
+        /* 手动 → 自动:从不高于当前生效组合的阶梯接手(均衡 1.0/512
+           接阶梯 5 档 0.85/512),帧率有富余再逐级升回来,不跳变 */
+        var eff = qEffective();
+        qTier = Q_TIERS.length - 1;
+        for (var i = 0; i < Q_TIERS.length; i++) {
+          if (Q_TIERS[i].dpr <= eff.dpr && Q_TIERS[i].shadow <= eff.shadow) { qTier = i; break; }
+        }
+      }
+      qMode = mode;
+      qGoodStreak = 0;
+      qLastChangeT = (typeof T === 'number' ? T : 0);   // 切档后升档冷却重新计,避免刚切自动就往上窜
+      try { localStorage.setItem('marsQuality', qMode); } catch (e) {}
+      applyQuality();
+    }
+    /* 对外只读状态 + 切档入口(探针/调试;菜单走同一条路) */
+    MARS.quality = {
+      get mode() { return qMode; },
+      get tier() { return qTier; },
+      get fps() { return Math.round(qFps); },
+      get dpr() { return curDPR; },
+      get shadow() { return qShadow; },
+      setMode: setQualityMode
+    };
+    if (qBtn && qMenu) {
+      /* 与小地图图层钮同例:pointerdown + click 双通道去重,
+         移动端 WebKit 偶发吞合成 click 时点按仍必达 */
+      var qLastEvt = -1e9;
+      function qToggle(e) {
+        if (e.timeStamp - qLastEvt < 400) return;
+        qLastEvt = e.timeStamp;
+        var open = qMenu.hidden;
+        qMenu.hidden = !open;
+        qBtn.setAttribute('aria-expanded', String(open));
+        qBtn.classList.toggle('on', open);
+        if (open) refreshQualityUI();
+      }
+      qBtn.addEventListener('pointerdown', qToggle);
+      qBtn.addEventListener('click', qToggle);
+      var qOpts = qMenu.querySelectorAll('[data-quality]');
+      for (var qi = 0; qi < qOpts.length; qi++) {
+        (function (opt) {
+          var last = -1e9;
+          function pick(e) {
+            if (e.timeStamp - last < 400) return;
+            last = e.timeStamp;
+            setQualityMode(opt.getAttribute('data-quality'));
+            /* 菜单保持打开:切完立刻能看帧率/像素比变成多少,点菜单外关闭 */
+          }
+          opt.addEventListener('pointerdown', pick);
+          opt.addEventListener('click', pick);
+        })(qOpts[qi]);
+      }
+      document.addEventListener('pointerdown', function (e) {
+        if (qMenu.hidden) return;
+        if (qMenu.contains(e.target) || qBtn.contains(e.target)) return;
+        qMenu.hidden = true;
+        qBtn.setAttribute('aria-expanded', 'false');
+        qBtn.classList.remove('on');
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !qMenu.hidden) {
+          qMenu.hidden = true;
+          qBtn.setAttribute('aria-expanded', 'false');
+          qBtn.classList.remove('on');
+        }
+      });
+    }
+    refreshQualityUI();
 
     /* ---------------- 火星时间引擎(真实 MTC + 太阳位置)---------------- */
     var mt = MARS.mt || null;
@@ -1256,7 +1410,7 @@
               phobos: MARS.phobos ? (Math.round(MARS.phobos.elevDeg) + 'deg') : 'off',
               growth: MARS.greenhouseGrowth ? MARS.greenhouseGrowth.stage : 'off',
               leap: MARS.mt && MARS.mt.leapConfig ? MARS.mt.leapConfig.taiUtc : 'off',
-              perf: 'dpr' + curDPR + '/degIn' + interiorZones.filter(function (z) { return z.far; }).length + '/degAct' + cullActors.filter(function (a) { return a.far; }).length,
+              perf: 'q:' + qMode + '/t' + qTier + '/dpr' + curDPR + '/sh' + qShadow + '/fps' + Math.round(qFps) + '/degIn' + interiorZones.filter(function (z) { return z.far; }).length + '/degAct' + cullActors.filter(function (a) { return a.far; }).length,
               gate: 'din' + (gateDebug.dining ? 1 : 0) + '/a2' + (gateDebug.a2 ? 1 : 0) + '/dog' + (gateDebug.dog ? 1 : 0) + '/eva' + (gateDebug.eva ? 1 : 0),
               obstacles: (MARS.ZONES && MARS.ZONES.obstacles) ? MARS.ZONES.obstacles.length : 0,
               doors: (MARS.ZONES && MARS.ZONES.doors) ? MARS.ZONES.doors.length : 0,
@@ -1282,6 +1436,8 @@
     window.addEventListener('resize', function () {
       camera.aspect = innerWidth / innerHeight;
       camera.updateProjectionMatrix();
+      /* 设备像素比可能随窗口跨屏/缩放变化:按当前画质档重算实际像素比 */
+      applyQuality();
       renderer.setSize(innerWidth, innerHeight);
     });
 
@@ -1460,8 +1616,8 @@
       }
     }
 
-    /* ---- 自适应分辨率状态(上限 = 初始 DPR,档位 1.5 → 1.25 → 1.0) ---- */
-    var curDPR = DPR, fpsFrames = 0, fpsTime = 0, fpsHighTime = 0;
+    /* ---- 自适应画质采样状态(阶梯/模式见文件头画质系统)---- */
+    var fpsFrames = 0, fpsTime = 0;
     window.__MARS_DEBUG = {
       renderer: renderer, scene: scene, camera: camera,
       ctrl: ctrl, fpv: fpv, world: world, dome: dome, living: living,
@@ -1474,7 +1630,8 @@
     window.__MARS_END_INTRO = function () { endIntro(true); };   // 调试/自动化用
     (function loop() {
       requestAnimationFrame(loop);
-      var dt = Math.min(clock.getDelta(), 0.066);
+      var rawDt = clock.getDelta();   // 真实帧时长(画质帧率采样用,不钳制)
+      var dt = Math.min(rawDt, 0.066);
       if (document.hidden) return;
       T += dt;
 
@@ -1592,23 +1749,38 @@
       cullTimer += dt;
       if (cullTimer >= 0.25) { cullTimer = 0; updateCulling(); }
 
-      /* ---- 自适应分辨率:帧率滚动统计,每 2s 评估一档 ---- */
-      fpsFrames++; fpsTime += dt;
+      /* ---- 自适应画质:真实帧时长滚动采样,每约 2 s 评估一档 ----
+         降要快:<45 fps 立刻降一阶(<30 fps 一次降两阶),评估窗本身
+         就是降档冷却;升要慢:>58 fps 连续 3 个评估窗(约 6 s)且距
+         上次变档 ≥8 s 才升一阶。45/58 迟滞带内不动,画质不来回跳。
+         开场头 4 s 是模型/着色器编译期,不据此降档。手动档只采样
+         显示帧率,不自动升降。切后台的大帧(>0.5 s)不计入采样。 */
+      if (rawDt > 0 && rawDt < 0.5) {
+        fpsFrames++;
+        fpsTime += Math.min(rawDt, 0.25);
+      }
       if (fpsTime >= 2) {
-        var fpsNow = fpsFrames / fpsTime;
+        qFps = fpsFrames / fpsTime;
         fpsFrames = 0; fpsTime = 0;
-        if (fpsNow < 45 && curDPR > 1) {
-          curDPR = Math.max(1, Math.round((curDPR - 0.25) * 100) / 100);
-          renderer.setPixelRatio(curDPR);
-          fpsHighTime = 0;
-        } else if (fpsNow > 55) {
-          fpsHighTime += 2;
-          if (fpsHighTime >= 4 && curDPR < DPR) {
-            curDPR = Math.min(DPR, Math.round((curDPR + 0.25) * 100) / 100);
-            renderer.setPixelRatio(curDPR);
-            fpsHighTime = 0;
+        if (qMode === 'auto' && T > 4) {
+          if (qFps < 45 && qTier < Q_TIERS.length - 1) {
+            qTier = Math.min(Q_TIERS.length - 1, qTier + (qFps < 30 ? 2 : 1));
+            qLastChangeT = T;
+            qGoodStreak = 0;
+            applyQuality();
+          } else if (qFps > 58 && qTier > 0) {
+            qGoodStreak++;
+            if (qGoodStreak >= 3 && T - qLastChangeT >= 8) {
+              qTier--;
+              qLastChangeT = T;
+              qGoodStreak = 0;
+              applyQuality();
+            }
+          } else {
+            qGoodStreak = 0;
           }
-        } else fpsHighTime = 0;
+        }
+        if (qMenu && !qMenu.hidden) refreshQualityUI();   // 菜单开着时帧率读数跟上
       }
 
       renderer.render(scene, camera);
